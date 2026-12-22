@@ -37,7 +37,7 @@ export function assertSupportedAdeNodeVersion(versionOutput: string): string {
   const major = Number(match[1])
   const minor = Number(match[2])
   const patch = Number(match[3])
-  const supported = (major === 24 && minor >= 16) || (major === 26 && minor >= 1) || major > 26
+  const supported = (major === 24 && minor >= 16) || (major === 26 && minor >= 1)
   if (!supported) {
     throw new Error(
       `ADE runtime requires Node 24.16+ or 26.1+ because older Node versions can corrupt ` +
