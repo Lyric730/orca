@@ -173,4 +173,18 @@ describe('Persistant ADE command environment delegation', () => {
       state.installed.mockClear()
     }
   })
+
+  it('rejects mixing automatic staging with manual runtime paths', async () => {
+    await expect(
+      ADE_HANDLERS['ade service install']({
+        flags: new Map<string, string | boolean>([
+          ['source', '/tmp/orcad.js'],
+          ['command', '/tmp/node']
+        ]),
+        client: {} as HandlerContext['client'],
+        cwd: '/tmp',
+        json: true
+      })
+    ).rejects.toThrow(/Use --source by itself/)
+  })
 })

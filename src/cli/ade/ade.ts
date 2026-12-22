@@ -171,6 +171,14 @@ export const ADE_HANDLERS: Record<string, CommandHandler> = {
   },
   'ade service install': async ({ flags, json }) => {
     const sourceEntry = optionalString(flags.get('source'))
+    const commandFlag = optionalString(flags.get('command'))
+    const runtimeEntryFlag = optionalString(flags.get('runtime-entry'))
+    if (sourceEntry && (commandFlag || runtimeEntryFlag)) {
+      throw new RuntimeClientError(
+        'invalid_argument',
+        'Use --source by itself, or provide --command and --runtime-entry manually.'
+      )
+    }
     if (flags.has('dry-run')) {
       if (sourceEntry) {
         throw new RuntimeClientError(
@@ -191,8 +199,8 @@ export const ADE_HANDLERS: Record<string, CommandHandler> = {
       return
     }
     const profile = profileFromFlags(flags)
-    let command = optionalString(flags.get('command')) ?? 'orca'
-    let entry = optionalString(flags.get('runtime-entry'))
+    let command = commandFlag ?? 'orca'
+    let entry = runtimeEntryFlag
     let staged: Awaited<ReturnType<typeof stageAdeRuntime>> | undefined
     if (sourceEntry) {
       staged = await stageAdeRuntime({ ...profile, sourceEntry })
