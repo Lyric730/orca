@@ -1,10 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { HandlerContext } from '../dispatch/dispatch'
 
-const state = vi.hoisted(() => {
-  const observed: Record<string, string | undefined> | null = null
-  return {
-    observed,
+const state = vi.hoisted(
+  (): {
+    observed: Record<string, string | undefined> | null
+    staged: ReturnType<typeof vi.fn>
+    installed: ReturnType<typeof vi.fn>
+    rendered: ReturnType<typeof vi.fn>
+  } => ({
+    observed: null,
     staged: vi.fn(async (input: Record<string, unknown>) => input),
     installed: vi.fn(async () => ({
       unitPath: '/home/alice/.config/systemd/user/persistant-ade.service',
@@ -15,8 +19,8 @@ const state = vi.hoisted(() => {
       unitPath: '/home/alice/.config/systemd/user/persistant-ade.service',
       content: 'unit'
     }))
-  }
-})
+  })
+)
 
 // The ADE handlers exercised here only inspect flags and environment. They never call the RPC client.
 // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the client is intentionally unused in these handler unit tests.
