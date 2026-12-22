@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from 'react'
+import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type {
@@ -85,9 +85,10 @@ export function refreshWorkBoard(target: RuntimeClientTarget): void {
 
 export function useWorkBoard(target: RuntimeClientTarget | null): WorkBoardSnapshot {
   const key = target ? keyOf(target) : null
+  const stableTarget = useMemo(() => target, [target])
   const subscribe = useCallback(
     (listener: () => void) => {
-      if (!target || !key) {
+      if (!stableTarget || !key) {
         return () => undefined
       }
       let entry = entries.get(key)
@@ -98,7 +99,7 @@ export function useWorkBoard(target: RuntimeClientTarget | null): WorkBoardSnaps
       const current = entry
       current.listeners.add(listener)
       if (current.listeners.size === 1 && !current.timer && !current.inFlight) {
-        void poll(target, current)
+        void poll(stableTarget, current)
       }
       return () => {
         current.listeners.delete(listener)
@@ -108,9 +109,7 @@ export function useWorkBoard(target: RuntimeClientTarget | null): WorkBoardSnaps
         }
       }
     },
-    // The target object is rebuilt per render; its key is what identifies the host.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [key]
+    [key, stableTarget]
   )
   return useSyncExternalStore(
     subscribe,

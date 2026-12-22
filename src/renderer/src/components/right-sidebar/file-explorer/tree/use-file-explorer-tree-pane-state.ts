@@ -72,6 +72,7 @@ type UseFileExplorerTreePaneStateResult = {
   dragDrop: ReturnType<typeof useFileExplorerDragDrop>
   inlineInputState: ReturnType<typeof useFileExplorerInlineInput>
   rowScrolling: ReturnType<typeof useFileExplorerRowScrolling>
+  setExplorerShellRef: ReturnType<typeof useFileExplorerRowScrolling>['setExplorerShellRef']
   handlers: ReturnType<typeof useFileExplorerHandlers>
   nodeCommands: ReturnType<typeof useFileExplorerNodeCommands>
   fileDropOwnerRef: (root: HTMLElement | null) => void
@@ -235,7 +236,6 @@ export function useFileExplorerTreePaneState({
     setSelectedPath: setSingleSelectedPath,
     operationOwner: rootCache?.operationOwner
   })
-
   const rowScrolling = useFileExplorerRowScrolling({
     onRevealOutsideRoot,
     displayRootPath,
@@ -257,7 +257,6 @@ export function useFileExplorerTreePaneState({
     activeFileId,
     hasNameFilterQuery
   })
-
   useFileExplorerLoadMore({
     virtualizer: rowScrolling.virtualizer,
     rowProjection,
@@ -265,7 +264,6 @@ export function useFileExplorerTreePaneState({
     loadingDirPaths,
     loadMoreDir
   })
-
   const handlers = useFileExplorerHandlers({
     activeWorktreeId,
     runtimeEnvironmentId: ownerRuntimeEnvironmentId,
@@ -277,7 +275,6 @@ export function useFileExplorerTreePaneState({
     markPathAsDirectory,
     setSelectedPath: setSingleSelectedPath
   })
-
   const nodeCommands = useFileExplorerNodeCommands({
     activeWorktreeId,
     worktreePath,
@@ -300,7 +297,6 @@ export function useFileExplorerTreePaneState({
     onOpenSearch,
     pathOwner
   })
-
   return {
     scrollRef,
     runtimeDownloadContext,
@@ -312,6 +308,7 @@ export function useFileExplorerTreePaneState({
     inlineInputState,
     inlineInputIndex,
     rowScrolling,
+    setExplorerShellRef: rowScrolling.setExplorerShellRef,
     handlers,
     nodeCommands,
     fileDropOwnerRef

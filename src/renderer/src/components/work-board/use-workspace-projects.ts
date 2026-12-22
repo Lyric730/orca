@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { readRuntimeFileContent } from '@/runtime/files/reads/runtime-file-read-client'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { OrcaWorkspaceProject } from '../../../../shared/workspace-setup/orca-yaml-hook-types'
@@ -16,15 +16,15 @@ export function useWorkspaceProjects(args: {
 }): OrcaWorkspaceProject[] {
   const { target, workspace, root, connectionId, revision } = args
   const [projects, setProjects] = useState<OrcaWorkspaceProject[]>([])
-  const targetKey = target ? JSON.stringify(target) : null
+  const stableTarget = useMemo(() => target, [target])
   useEffect(() => {
-    if (!target || !workspace || !root) {
+    if (!stableTarget || !workspace || !root) {
       setProjects([])
       return
     }
     let cancelled = false
     readRuntimeFileContent({
-      target,
+      target: stableTarget,
       filePath: joinPath(root, 'orca.yaml'),
       relativePath: 'orca.yaml',
       worktreeId: workspace,
@@ -47,7 +47,6 @@ export function useWorkspaceProjects(args: {
     return () => {
       cancelled = true
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [targetKey, workspace, root, connectionId, revision])
+  }, [stableTarget, workspace, root, connectionId, revision])
   return projects
 }

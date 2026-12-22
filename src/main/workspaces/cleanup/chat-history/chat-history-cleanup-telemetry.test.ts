@@ -127,7 +127,18 @@ describe('chat_history_cleanup_run telemetry', () => {
   })
 
   it('reports per-agent buckets, other_agents in gone folders, out_of_scope and top_kept_reason on completed run', async () => {
-    for (const envVar of ['CI', 'GITHUB_ACTIONS', 'DO_NOT_TRACK', 'ORCA_TELEMETRY_DISABLED']) {
+    for (const envVar of [
+      'CI',
+      'GITHUB_ACTIONS',
+      'GITLAB_CI',
+      'CIRCLECI',
+      'TRAVIS',
+      'BUILDKITE',
+      'JENKINS_URL',
+      'TEAMCITY_VERSION',
+      'DO_NOT_TRACK',
+      'ORCA_TELEMETRY_DISABLED'
+    ]) {
       vi.stubEnv(envVar, '')
     }
     const root = makeTempDir('orca-telemetry-completed-')

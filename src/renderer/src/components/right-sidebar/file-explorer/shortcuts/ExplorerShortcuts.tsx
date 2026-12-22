@@ -77,7 +77,8 @@ export function useExplorerShortcuts(workspace: string | null, root: string | nu
     }
     try {
       if (localStorage.getItem(key) !== raw) {
-        throw new Error('Stale shortcuts')
+        toast.error(t('explorer.shortcuts.saveError', 'Could not save shortcuts. Try again.'))
+        return false
       }
       localStorage.setItem(key, JSON.stringify(next))
       window.dispatchEvent(new Event(changed))

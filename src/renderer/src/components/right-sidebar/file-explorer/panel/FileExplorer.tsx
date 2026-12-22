@@ -246,6 +246,9 @@ function FileExplorerFiles(): React.JSX.Element {
     visibleRowCount,
     pathOwner: openInOwner
   })
+  // oxfmt-ignore
+  const { dragDrop: { dragSourcePath, isNativeDragOver }, handlers: paneHandlers, runtimeDownloadContext, deletion, canOpenWorkspaceFileBrowserForPath, nodeCommands, setExplorerShellRef } = paneState
+  const dragDropDisabled = dragSourcePath !== null || isNativeDragOver
   const {
     bgMenuOpen,
     setBgMenuOpen,
@@ -274,15 +277,15 @@ function FileExplorerFiles(): React.JSX.Element {
     pathOwner: openInOwner,
     displayRootPath,
     connectionId: activeRepo?.connectionId ?? null,
-    runtimeDownloadContext: paneState.runtimeDownloadContext,
-    deleteShortcutLabel: paneState.deletion.deleteShortcutLabel,
-    canOpenInOrcaBrowser: paneState.canOpenWorkspaceFileBrowserForPath,
-    openNode: paneState.handlers.handleClick,
-    pinNode: paneState.handlers.handleDoubleClick,
+    runtimeDownloadContext,
+    deleteShortcutLabel: deletion.deleteShortcutLabel,
+    canOpenInOrcaBrowser: canOpenWorkspaceFileBrowserForPath,
+    openNode: paneHandlers.handleClick,
+    pinNode: paneHandlers.handleDoubleClick,
     startNewInTree: inlineInputState.startNew,
     startRenameInTree: inlineInputState.startRename,
-    duplicate: paneState.nodeCommands.handleDuplicate,
-    requestDelete: paneState.deletion.requestDelete
+    duplicate: nodeCommands.handleDuplicate,
+    requestDelete: deletion.requestDelete
   })
 
   if (!worktreePath) {
@@ -292,7 +295,7 @@ function FileExplorerFiles(): React.JSX.Element {
   return (
     <Shortcuts.ShortcutContext.Provider value={shortcuts}>
       <div
-        ref={paneState.rowScrolling.setExplorerShellRef}
+        ref={setExplorerShellRef}
         tabIndex={-1}
         data-orca-explorer-shell
         data-selected-folder-include-glob={
@@ -332,17 +335,13 @@ function FileExplorerFiles(): React.JSX.Element {
                     options: rootOptions,
                     value: rootChoice,
                     onValueChange: rootNavigation.selectRoot,
-                    disabled:
-                      Boolean(paneState.dragDrop.dragSourcePath) ||
-                      paneState.dragDrop.isNativeDragOver
+                    disabled: dragDropDisabled
                   }
                 : null
             }
             returnRoot={rootNavigation.returnRoot}
             onSelectRoot={rootNavigation.selectRoot}
-            disabled={
-              Boolean(paneState.dragDrop.dragSourcePath) || paneState.dragDrop.isNativeDragOver
-            }
+            disabled={dragDropDisabled}
             sparse={!!activeWorktree?.isSparse}
           />
         )}
@@ -350,7 +349,7 @@ function FileExplorerFiles(): React.JSX.Element {
           <Shortcuts.List
             tree={tree}
             visible={!!visibleFilesWorktreePath && displayRootPath === worktreePath}
-            open={paneState.handlers.handleClick}
+            open={paneHandlers.handleClick}
           />
         )}
         <FileExplorerSearchPane

@@ -225,9 +225,8 @@ export function ShortcutList({
                     }
                   } catch {
                     setMissing(item.path)
-                  } finally {
-                    setPending(null)
                   }
+                  setPending(null)
                 }}
               >
                 {pending === item.path ? (
