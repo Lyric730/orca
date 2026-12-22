@@ -197,8 +197,7 @@ function KnowledgeSection({ props }: { props: WorkBoardProps }): React.JSX.Eleme
           </div>
           <Button
             size="xs"
-            variant="ghost-muted"
-            className="opacity-0 group-hover:opacity-100"
+            variant="ghost-muted-reveal"
             onClick={() => void props.onArchiveKnowledge(item)}
           >
             {t('workBoard.archiveKnowledge', 'Archive')}

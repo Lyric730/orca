@@ -36225,6 +36225,44 @@
     "workersTotal_other": "{{count}} workers",
     "resolveFailed": "Could not send the answer. Answer it in its chat.",
     "archiveFailed": "Could not archive. Try again.",
-    "createFailed": "Could not track this chat. Try again."
+    "createFailed": "Could not track this chat. Try again.",
+    "tasksShort": "tasks",
+    "dispatchesShort": "dispatches",
+    "knowledge": "Knowledge",
+    "addKnowledge": "Add",
+    "knowledgeTitle": "Title",
+    "knowledgeBody": "What should Persistant remember?",
+    "saveKnowledge": "Save",
+    "archiveKnowledge": "Archive",
+    "noKnowledge": "No saved knowledge yet.",
+    "summaryWithBlocked": "{{running}} running · {{attention}} need you · {{blocked}} blocked · {{stale}} stale",
+    "objectivePlaceholder": "What outcome do you want?",
+    "objective": "Objective",
+    "acceptancePlaceholder": "How will we know it is done?",
+    "acceptance": "Acceptance",
+    "authorityPlaceholder": "What is the allowed scope?",
+    "authority": "Authority",
+    "knowledgeCreateFailed": "Could not save knowledge.",
+    "knowledgeArchiveFailed": "Could not archive knowledge."
+  },
+  "explorer": {
+    "shortcuts": {
+      "saveError": "Could not save shortcuts. Try again.",
+      "unpin": "Unpin",
+      "pin": "Pin",
+      "collections": "Collections",
+      "automatic": "Auto",
+      "pinned": "Pinned",
+      "new": "New collection",
+      "hideAuto": "Hide this path",
+      "remove": "Remove from collection",
+      "follow": "Follow chat",
+      "duplicate": "Name already in use",
+      "create": "Create",
+      "restoreAuto": "Restore hidden paths",
+      "hint": "Right-click a file or folder to add it.",
+      "removeEmpty": "Remove empty collection",
+      "unavailable": "Path unavailable or type changed"
+    }
   }
 }

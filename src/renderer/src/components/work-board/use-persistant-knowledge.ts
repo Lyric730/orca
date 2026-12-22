@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 
 export type PersistantKnowledgeView = {
@@ -38,8 +39,10 @@ export function usePersistantKnowledge(
 
   useEffect(() => {
     void load()
-    const timer = setInterval(() => void load(), 30_000)
-    return () => clearInterval(timer)
+    return installWindowVisibilityInterval({
+      run: () => void load(),
+      intervalMs: 30_000
+    })
   }, [load])
 
   return knowledge

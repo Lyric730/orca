@@ -21,6 +21,7 @@ import { useActiveAgentSession } from './use-active-agent-session'
 import { useWorkspaceProjects } from './use-workspace-projects'
 import { usePersistantKnowledge } from './use-persistant-knowledge'
 import { workBoardTarget } from './work-board-target'
+import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 
 function threadSessionId(thread: AgentPaneThread): string | null {
   return chatPaneKeySessionId(thread.paneKey) ?? thread.currentAgentEntry?.orcaSessionId ?? null
@@ -62,8 +63,10 @@ export default function WorkBoardPanel(): React.JSX.Element {
   const { allThreads } = useAllAgentPaneThreads({ inbox: true })
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000)
-    return () => clearInterval(timer)
+    return installWindowVisibilityInterval({
+      run: () => setNow(Date.now()),
+      intervalMs: 30_000
+    })
   }, [])
 
   const items = board.items

@@ -1,19 +1,26 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { HandlerContext } from '../dispatch/dispatch'
 
-const state = vi.hoisted(() => ({
-  observed: null as Record<string, string | undefined> | null,
-  staged: vi.fn(async (input: Record<string, unknown>) => input),
-  installed: vi.fn(async () => ({
-    unitPath: '/home/alice/.config/systemd/user/persistant-ade.service',
-    serviceName: 'persistant-ade.service'
-  })),
-  rendered: vi.fn(() => ({
-    profile: { homeDir: '/home/alice' },
-    unitPath: '/home/alice/.config/systemd/user/persistant-ade.service',
-    content: 'unit'
-  }))
-}))
+const state = vi.hoisted(() => {
+  const observed: Record<string, string | undefined> | null = null
+  return {
+    observed,
+    staged: vi.fn(async (input: Record<string, unknown>) => input),
+    installed: vi.fn(async () => ({
+      unitPath: '/home/alice/.config/systemd/user/persistant-ade.service',
+      serviceName: 'persistant-ade.service'
+    })),
+    rendered: vi.fn(() => ({
+      profile: { homeDir: '/home/alice' },
+      unitPath: '/home/alice/.config/systemd/user/persistant-ade.service',
+      content: 'unit'
+    }))
+  }
+})
+
+// The ADE handlers exercised here only inspect flags and environment. They never call the RPC client.
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the client is intentionally unused in these handler unit tests.
+const TEST_CLIENT = {} as HandlerContext['client']
 
 vi.mock('../accounts/account.js', () => ({
   ACCOUNT_HANDLERS: {
@@ -47,7 +54,7 @@ describe('Persistant ADE command environment delegation', () => {
     try {
       await ADE_HANDLERS['ade account list']({
         flags: new Map([['root', '/tmp/persistant-ade-test']]),
-        client: {} as HandlerContext['client'],
+        client: TEST_CLIENT,
         cwd: '/tmp',
         json: true
       })
@@ -79,7 +86,7 @@ describe('Persistant ADE command environment delegation', () => {
     try {
       await ADE_HANDLERS['ade runtime stage']({
         flags: new Map([['source', '/tmp/orcad.js']]),
-        client: {} as HandlerContext['client'],
+        client: TEST_CLIENT,
         cwd: '/tmp',
         json: true
       })
@@ -115,7 +122,7 @@ describe('Persistant ADE command environment delegation', () => {
     try {
       await ADE_HANDLERS['ade service render']({
         flags: new Map(),
-        client: {} as HandlerContext['client'],
+        client: TEST_CLIENT,
         cwd: '/tmp',
         json: true
       })
@@ -149,7 +156,7 @@ describe('Persistant ADE command environment delegation', () => {
           ['source', '/tmp/orcad.js'],
           ['pairing', true]
         ]),
-        client: {} as HandlerContext['client'],
+        client: TEST_CLIENT,
         cwd: '/tmp',
         json: true
       })
@@ -182,7 +189,7 @@ describe('Persistant ADE command environment delegation', () => {
           ['source', '/tmp/orcad.js'],
           ['command', '/tmp/node']
         ]),
-        client: {} as HandlerContext['client'],
+        client: TEST_CLIENT,
         cwd: '/tmp',
         json: true
       })

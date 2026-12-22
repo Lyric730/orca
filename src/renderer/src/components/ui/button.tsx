@@ -53,6 +53,8 @@ const buttonVariants = cva(
         'ghost-muted': mutedGhostButtonClasses,
         // `ghost-muted` at the edge of a clipped pane, where an outset focus ring would lose a side.
         'ghost-muted-inset': `${mutedGhostButtonClasses} ${insetFocusRingClasses}`,
+        // A quiet row action that appears when its containing row is hovered.
+        'ghost-muted-reveal': `${mutedGhostButtonClasses} opacity-0 group-hover:opacity-100`,
         // `ghost-muted` for a quiet Remove that turns red only while hovered.
         'ghost-muted-destructive':
           'text-muted-foreground hover:bg-accent hover:text-destructive dark:hover:bg-accent/50',

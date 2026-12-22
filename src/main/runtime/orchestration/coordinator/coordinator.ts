@@ -1,22 +1,16 @@
-/* eslint-disable max-lines -- Coordinator lifecycle and recovery stay together to preserve scheduler invariants. */
 import type { OrchestrationDb } from '../db/orchestration-db'
 import { totalTaskCount } from '../db/tasks/task-status-queries'
 import type { MessageRow, CoordinatorStatus } from '../db/orchestration-records'
 import { reconcileLifecycleMessage } from '../workers/lifecycle/lifecycle-reconciliation'
-import type { CoordinatorRuntime, WorktreeDrift } from './coordinator-runtime-contract'
+import type { CoordinatorRuntime } from './coordinator-runtime-contract'
 import { applyEscalationToDispatch } from './escalation/coordinator-escalation-triage'
 import { evaluateDagConvergence } from './coordinator-dag-convergence'
 import {
   openDecisionGateFromMessage,
   reblockTasksWithPendingGates
 } from './decision-gates/coordinator-decision-gates'
-import {
-  dispatchTaskToWorker,
-  listAvailableWorkerTerminals
-} from './dispatch/coordinator-task-dispatch'
-import { NESTED_WORKER_MAX_DEPTH_DEFAULT } from '../../../../shared/orchestration/workers/nested-worker-depth'
-import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-text-slice'
 import { holdSchedulerLease, SchedulerLeaseLost } from './coordinator-scheduler-lease'
+import { dispatchReadyCoordinatorTasks } from './coordinator-dispatch-ready-tasks'
 
 export type CoordinatorOptions = {
   spec: string
@@ -247,83 +241,20 @@ export class Coordinator {
   private processEscalations(): void {}
 
   private async dispatchReadyTasks(): Promise<void> {
-    this.state.phase = 'dispatching'
-    const readyTasks = this.db.listTasks({ ready: true })
-    if (readyTasks.length === 0) {
-      return
-    }
-
-    const dispatchedCount = this.db.countTasksWithStatus('dispatched')
-    let slotsAvailable = this.opts.maxConcurrent - dispatchedCount
-    if (slotsAvailable <= 0) {
-      return
-    }
-
-    const terminals = await listAvailableWorkerTerminals(
-      this.db,
-      this.runtime,
-      this.opts.coordinatorHandle,
-      this.opts.worktree
-    )
-    if (terminals === null) {
-      return
-    }
-    if (terminals.length === 0 && slotsAvailable > 0) {
-      // Create at most one terminal per tick to avoid a spawn burst.
-      try {
-        const created = await this.runtime.createTerminal(this.opts.worktree, {
-          title: `Worker: ${sliceAtCodeUnitLimit(readyTasks[0].spec, 40)}`
-        })
-        terminals.push(created.handle)
-        this.opts.onLog(`Created worker terminal ${created.handle}`)
-      } catch (err) {
-        this.opts.onLog(`Failed to create terminal: ${String(err)}`)
-        return
-      }
-    }
-
-    // Use one fetched base snapshot for every dispatch in the tick.
-    const baseDrift: WorktreeDrift = this.opts.worktree
-      ? await this.runtime.probeWorktreeDrift(this.opts.worktree).catch((err) => {
-          this.opts.onLog(`probeWorktreeDrift failed for ${this.opts.worktree}: ${err}`)
-          return null
-        })
-      : null
-
-    for (const task of readyTasks) {
-      if (slotsAvailable <= 0 || terminals.length === 0) {
-        break
-      }
-
-      const targetHandle = terminals.shift()!
-      slotsAvailable--
-
-      try {
-        const result = await dispatchTaskToWorker({
-          db: this.db,
-          runtime: this.runtime,
-          task,
-          targetHandle,
-          baseDrift,
-          coordinatorHandle: this.opts.coordinatorHandle,
-          worktree: this.opts.worktree,
-          nestedWorkerMaxDepth:
-            this.runtime.getNestedWorkerMaxDepth?.() ?? NESTED_WORKER_MAX_DEPTH_DEFAULT,
-          onLog: this.opts.onLog,
-          onCircuitBroken: (taskId) => this.state.failedTasks.push(taskId),
-          starter: this.db.getCoordinatorRun(this.state.runId)?.starter_person ?? null,
-          workId: this.opts.workId
-        })
-        if (result === 'stale-base-refused') {
-          terminals.unshift(targetHandle)
-          slotsAvailable++
-        } else {
-          this.state.phase = 'monitoring'
-        }
-      } catch (err) {
-        this.opts.onLog(`Failed to dispatch task ${task.id}: ${String(err)}`)
-      }
-    }
+    await dispatchReadyCoordinatorTasks({
+      db: this.db,
+      runtime: this.runtime,
+      coordinatorHandle: this.opts.coordinatorHandle,
+      worktree: this.opts.worktree,
+      maxConcurrent: this.opts.maxConcurrent,
+      runId: this.state.runId,
+      workId: this.opts.workId,
+      onLog: this.opts.onLog,
+      onPhase: (phase) => {
+        this.state.phase = phase
+      },
+      onCircuitBroken: (taskId) => this.state.failedTasks.push(taskId)
+    })
   }
 
   private checkConvergence(): boolean {
