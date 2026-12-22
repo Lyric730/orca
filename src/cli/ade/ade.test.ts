@@ -4,6 +4,10 @@ import type { HandlerContext } from '../dispatch/dispatch'
 const state = vi.hoisted(() => ({
   observed: null as Record<string, string | undefined> | null,
   staged: vi.fn(async (input: Record<string, unknown>) => input),
+  installed: vi.fn(async () => ({
+    unitPath: '/home/alice/.config/systemd/user/persistant-ade.service',
+    serviceName: 'persistant-ade.service'
+  })),
   rendered: vi.fn(() => ({
     profile: { homeDir: '/home/alice' },
     unitPath: '/home/alice/.config/systemd/user/persistant-ade.service',
@@ -26,7 +30,7 @@ vi.mock('../accounts/account.js', () => ({
 
 vi.mock('./ade-service', () => ({
   checkAdePort: vi.fn(),
-  installAdeService: vi.fn(),
+  installAdeService: state.installed,
   readAdeServiceStatus: vi.fn(),
   renderAdeSystemdUnit: state.rendered,
   stageAdeRuntime: state.staged,
@@ -128,6 +132,45 @@ describe('Persistant ADE command environment delegation', () => {
         }
       }
       state.rendered.mockClear()
+    }
+  })
+
+  it('stages the runtime automatically when service install receives --source', async () => {
+    state.staged.mockResolvedValueOnce({
+      sourceEntry: '/tmp/orcad.js',
+      stagedEntry: '/home/alice/.persistant-ade/runtime/orcad/orcad.js',
+      stagedNode: '/home/alice/.persistant-ade/runtime/runtimes/node/bin/node',
+      runtimeDir: '/home/alice/.persistant-ade/runtime'
+    })
+    try {
+      await ADE_HANDLERS['ade service install']({
+        flags: new Map<string, string | boolean>([
+          ['source', '/tmp/orcad.js'],
+          ['pairing', true]
+        ]),
+        client: {} as HandlerContext['client'],
+        cwd: '/tmp',
+        json: true
+      })
+      expect(state.staged).toHaveBeenCalledWith(
+        expect.objectContaining({ sourceEntry: '/tmp/orcad.js' })
+      )
+      expect(state.rendered).toHaveBeenCalledWith(
+        expect.objectContaining({
+          command: '/home/alice/.persistant-ade/runtime/runtimes/node/bin/node',
+          entry: '/home/alice/.persistant-ade/runtime/orcad/orcad.js'
+        })
+      )
+      expect(state.installed).toHaveBeenCalledWith(
+        expect.objectContaining({
+          command: '/home/alice/.persistant-ade/runtime/runtimes/node/bin/node',
+          entry: '/home/alice/.persistant-ade/runtime/orcad/orcad.js'
+        })
+      )
+    } finally {
+      state.staged.mockClear()
+      state.rendered.mockClear()
+      state.installed.mockClear()
     }
   })
 })

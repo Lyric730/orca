@@ -170,7 +170,14 @@ export const ADE_HANDLERS: Record<string, CommandHandler> = {
     )
   },
   'ade service install': async ({ flags, json }) => {
+    const sourceEntry = optionalString(flags.get('source'))
     if (flags.has('dry-run')) {
+      if (sourceEntry) {
+        throw new RuntimeClientError(
+          'invalid_argument',
+          'Use --source only for an actual install. Stage and install the runtime before using --dry-run.'
+        )
+      }
       const rendered = renderFromFlags(flags)
       emit(
         {
@@ -183,18 +190,35 @@ export const ADE_HANDLERS: Record<string, CommandHandler> = {
       )
       return
     }
-    const rendered = renderFromFlags(flags)
+    const profile = profileFromFlags(flags)
+    let command = optionalString(flags.get('command')) ?? 'orca'
+    let entry = optionalString(flags.get('runtime-entry'))
+    let staged: Awaited<ReturnType<typeof stageAdeRuntime>> | undefined
+    if (sourceEntry) {
+      staged = await stageAdeRuntime({ ...profile, sourceEntry })
+      command = staged.stagedNode
+      entry = staged.stagedEntry
+    }
+    const rendered = renderAdeSystemdUnit({
+      ...profile,
+      command,
+      entry,
+      pairing: flags.get('pairing') === true,
+      pairingAddress: optionalString(flags.get('pairing-address')),
+      systemdUnitDir:
+        optionalString(flags.get('unit-dir')) ?? join(profile.homeDir, '.config/systemd/user')
+    })
     const result = await installAdeService({
       ...rendered.profile,
-      command: optionalString(flags.get('command')) ?? 'orca',
-      entry: optionalString(flags.get('runtime-entry')),
+      command,
+      entry,
       pairing: flags.get('pairing') === true,
       pairingAddress: optionalString(flags.get('pairing-address')),
       systemdUnitDir:
         optionalString(flags.get('unit-dir')) ??
         join(rendered.profile.homeDir, '.config/systemd/user')
     })
-    emit({ installed: true, ...result }, json)
+    emit({ installed: true, ...(staged ? { staged } : {}), ...result }, json)
   },
   'ade service status': async ({ flags, json }) => {
     const profile = profileFromFlags(flags)

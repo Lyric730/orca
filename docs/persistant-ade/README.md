@@ -61,6 +61,21 @@ orca ade service install \
   --bind 127.0.0.1
 ```
 
+也可以在一次显式安装中完成复制和启动。`--source` 会先把 `orcad.js` 及其匹配的 Node
+运行时复制到 `.persistant-ade/runtime`，再使用复制后的路径安装服务。
+
+```bash
+orca ade service install \
+  --source /path/to/current/orcad.js \
+  --pairing \
+  --pairing-address 127.0.0.1 \
+  --port 6810 \
+  --bind 127.0.0.1
+```
+
+这个动作仍然只在明确执行 `service install` 时发生。`--dry-run --source` 会被拒绝，避免
+预览命令修改 runtime 目录。
+
 安装后验证。
 
 ```bash

@@ -135,10 +135,11 @@ export const ADE_COMMAND_SPECS: CommandSpec[] = [
     path: ['ade', 'service', 'install'],
     summary: 'Install and start the isolated Persistant ADE systemd user service',
     usage:
-      'orca ade service install [--command <path>] [--runtime-entry <orcad.js>] [--pairing] [--pairing-address <host>] [--unit-dir <dir>] [--dry-run] [--json]',
-    allowedFlags: ADE_FLAGS,
+      'orca ade service install [--source <orcad.js>] [--command <path>] [--runtime-entry <orcad.js>] [--pairing] [--pairing-address <host>] [--unit-dir <dir>] [--dry-run] [--json]',
+    allowedFlags: [...ADE_FLAGS, 'source'],
     notes: [
       'Installation is explicit. Until this command is run, no server files or services change.',
+      'With --source, the runtime is staged into the isolated ADE directory before the service starts.',
       'Pairing is disabled by default. Add --pairing only when a client or phone must connect.'
     ]
   },
