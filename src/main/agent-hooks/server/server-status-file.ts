@@ -12,7 +12,7 @@ import { authorityCommitmentsMatch } from './server-persistence-validation'
 import { AgentHookServerHydration } from './server-hydration'
 import { pruneAgentExits, serializeAgentExits } from './agent-exit-evidence'
 import { KeyedDeadlines } from '../../../shared/collections/keyed-deadlines'
-import { rowKey, selectedStatusEntries } from './last-status-saved-rows'
+import { selectedStatusEntries } from './last-status-saved-rows'
 import { toSavedAgentPresence } from './windows-hook-agent-process'
 
 /** The saved last-status document for some or all panes; the save path decides which panes. */
@@ -33,7 +33,7 @@ export abstract class AgentHookServerStatusFile extends AgentHookServerHydration
       keys
     )) {
       this.statusCacheExpiry.set(
-        rowKey('commitment', paneKey),
+        `commitment\0${paneKey}`,
         commitment.observedAt >= ttlCutoff ? commitment.observedAt + HYDRATE_MAX_AGE_MS : undefined
       )
       if (commitment.observedAt >= ttlCutoff) {
@@ -47,7 +47,7 @@ export abstract class AgentHookServerStatusFile extends AgentHookServerHydration
       }
       const enrichedPayload = payload as EnrichedAgentHookEventPayload
       this.statusCacheExpiry.set(
-        rowKey('entry', paneKey),
+        `entry\0${paneKey}`,
         !enrichedPayload.paneSleep && enrichedPayload.receivedAt >= ttlCutoff
           ? enrichedPayload.receivedAt + HYDRATE_MAX_AGE_MS
           : undefined
@@ -129,7 +129,7 @@ export abstract class AgentHookServerStatusFile extends AgentHookServerHydration
     if (includeExits) {
       for (const [key, exit] of this.agentExitedAtByPaneKey) {
         this.statusCacheExpiry.set(
-          rowKey('exit', key),
+          `exit\0${key}`,
           exit.at >= ttlCutoff ? exit.at + HYDRATE_MAX_AGE_MS : undefined
         )
       }
