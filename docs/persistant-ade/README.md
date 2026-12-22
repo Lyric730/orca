@@ -21,7 +21,7 @@ Persistant ADE
 ## 已实现
 
 - `orca ade profile` 输出全部隔离路径和 AI Provider 环境
-- `orca ade doctor` 只检查 6810，不访问官方 6800
+- `orca ade doctor` 只检查 6810，不访问官方 6800，并逐项报告端口、目录和 Provider 环境是否隔离
 - `orca ade service render` 只生成 systemd unit，不写文件
 - `orca ade service install` 显式安装并启动独立服务
 - 启动前拒绝官方 `.orca`、`.orca-remote` 目录和 6800 端口
@@ -94,7 +94,7 @@ orca ade pair --mobile
 orca ade pair devices
 ```
 
-当前服务器上的 ADE 已安装为 `persistant-ade.service`，监听 `127.0.0.1:6810`，并且已经显式启用配对。Windows 客户端连接时，先建立本地隧道。
+当前服务器上的 ADE 已安装为 `persistant-ade.service`，监听 `127.0.0.1:6810`。这个监听地址只允许本机或隧道访问，避免把控制面直接暴露到公网。Windows 客户端连接时，先建立本地隧道。
 
 ```bash
 ssh -N -L 6810:127.0.0.1:6810 <server-user>@<server-host>
@@ -147,7 +147,8 @@ orca ade account add --agent codex
 - 独立服务已经安装在服务器，systemd 状态和 6810 端口已验证
 - 官方 Windows 和手机 Orca 不会自动发现 ADE。ADE 需要单独的配对入口或后续的网页/PWA 客户端
 - ADE 的 Claude、Codex 账号目录已经隔离，当前账号列表为空，真实登录和长流程仍需单独验收
-- 手机接入需要 relay 或可从手机访问的 pairing address，当前只验证了本机配对链接
+- 手机接入需要 Relay 登录或可从手机访问的 pairing address。服务器当前是 loopback 监听，`orca ade pair --mobile` 会明确拒绝不可达地址。通过隧道配对时要显式使用 `orca ade pair --mobile --address 127.0.0.1:6810`。当前 Relay 登录尚未配置
+- Linux 服务器可以完成源码、CLI、orcad 和移动 Web 构建，但无法在缺少 Windows 原生依赖的环境生成 Windows 包。Windows 真机安装包仍需 Windows 构建机或安装完整的 Windows 依赖后再验收
 - ADE runtime 的构建版本来自当前源码包，可能和官方 Orca 发布版本不同。协议配对和状态调用已验证，Windows 真机兼容性仍需单独验收
 - 资源限制是保护官方 Orca 的第一层边界，仍需结合服务器总内存和同事工作负载调整
 
