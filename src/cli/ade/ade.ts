@@ -50,7 +50,7 @@ function renderFromFlags(flags: ReadonlyMap<string, string | boolean>) {
   const command = optionalString(flags.get('command')) ?? 'orca'
   const entry = optionalString(flags.get('runtime-entry'))
   const systemdUnitDir =
-    optionalString(flags.get('unit-dir')) ?? join(homedir(), '.config/systemd/user')
+    optionalString(flags.get('unit-dir')) ?? join(profile.homeDir, '.config/systemd/user')
   return renderAdeSystemdUnit({
     ...profile,
     command,
@@ -191,16 +191,21 @@ export const ADE_HANDLERS: Record<string, CommandHandler> = {
       pairing: flags.get('pairing') === true,
       pairingAddress: optionalString(flags.get('pairing-address')),
       systemdUnitDir:
-        optionalString(flags.get('unit-dir')) ?? join(homedir(), '.config/systemd/user')
+        optionalString(flags.get('unit-dir')) ??
+        join(rendered.profile.homeDir, '.config/systemd/user')
     })
     emit({ installed: true, ...result }, json)
   },
   'ade service status': async ({ flags, json }) => {
-    const unitDir = optionalString(flags.get('unit-dir')) ?? join(homedir(), '.config/systemd/user')
+    const profile = profileFromFlags(flags)
+    const unitDir =
+      optionalString(flags.get('unit-dir')) ?? join(profile.homeDir, '.config/systemd/user')
     emit(await readAdeServiceStatus(unitDir), json)
   },
   'ade service uninstall': async ({ flags, json }) => {
-    const unitDir = optionalString(flags.get('unit-dir')) ?? join(homedir(), '.config/systemd/user')
+    const profile = profileFromFlags(flags)
+    const unitDir =
+      optionalString(flags.get('unit-dir')) ?? join(profile.homeDir, '.config/systemd/user')
     emit(await uninstallAdeService(unitDir), json)
   }
 }

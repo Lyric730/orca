@@ -3,7 +3,12 @@ import type { HandlerContext } from '../dispatch/dispatch'
 
 const state = vi.hoisted(() => ({
   observed: null as Record<string, string | undefined> | null,
-  staged: vi.fn(async (input: Record<string, unknown>) => input)
+  staged: vi.fn(async (input: Record<string, unknown>) => input),
+  rendered: vi.fn(() => ({
+    profile: { homeDir: '/home/alice' },
+    unitPath: '/home/alice/.config/systemd/user/persistant-ade.service',
+    content: 'unit'
+  }))
 }))
 
 vi.mock('../accounts/account.js', () => ({
@@ -23,7 +28,7 @@ vi.mock('./ade-service', () => ({
   checkAdePort: vi.fn(),
   installAdeService: vi.fn(),
   readAdeServiceStatus: vi.fn(),
-  renderAdeSystemdUnit: vi.fn(),
+  renderAdeSystemdUnit: state.rendered,
   stageAdeRuntime: state.staged,
   uninstallAdeService: vi.fn()
 }))
@@ -90,6 +95,39 @@ describe('Persistant ADE command environment delegation', () => {
         }
       }
       state.staged.mockClear()
+    }
+  })
+
+  it('keeps the systemd unit under the saved home after HOME switches', async () => {
+    const previous = {
+      HOME: process.env.HOME,
+      PERSISTANT_ADE_HOME: process.env.PERSISTANT_ADE_HOME,
+      PERSISTANT_ADE_ROOT: process.env.PERSISTANT_ADE_ROOT
+    }
+    process.env.HOME = '/home/alice/.persistant-ade/provider-home'
+    process.env.PERSISTANT_ADE_HOME = '/home/alice'
+    process.env.PERSISTANT_ADE_ROOT = '/home/alice/.persistant-ade'
+    try {
+      await ADE_HANDLERS['ade service render']({
+        flags: new Map(),
+        client: {} as HandlerContext['client'],
+        cwd: '/tmp',
+        json: true
+      })
+      expect(state.rendered).toHaveBeenCalledWith(
+        expect.objectContaining({
+          systemdUnitDir: '/home/alice/.config/systemd/user'
+        })
+      )
+    } finally {
+      for (const [name, value] of Object.entries(previous)) {
+        if (value === undefined) {
+          delete process.env[name]
+        } else {
+          process.env[name] = value
+        }
+      }
+      state.rendered.mockClear()
     }
   })
 })
