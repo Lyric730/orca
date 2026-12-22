@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs'
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
-import { spawn } from 'node:child_process'
 import { createConnection } from 'node:net'
+import { runProcess, spawnProcess } from '@orca/process-host'
 import {
   buildAdeEnvironment,
   resolveAdeProfile,
@@ -23,9 +23,37 @@ export type AdeServiceInput = AdeProfileInput & {
   pairingAddress?: string
 }
 
-export async function stageAdeRuntime(
-  input: AdeProfileInput & { sourceEntry: string }
-): Promise<{ sourceEntry: string; stagedEntry: string; stagedNode: string; runtimeDir: string }> {
+/**
+ * Orca's runtime must be new enough to preserve NUL-delimited SQLite cache
+ * keys. Older Node builds truncate those keys while writing the status cache.
+ * Keep this check explicit because an ADE runtime is copied from a source
+ * package and may otherwise silently bring an incompatible Node binary with it.
+ */
+export function assertSupportedAdeNodeVersion(versionOutput: string): string {
+  const match = /v?(\d+)\.(\d+)\.(\d+)/u.exec(versionOutput.trim())
+  if (!match) {
+    throw new Error(`Unable to determine ADE runtime Node version from: ${versionOutput}`)
+  }
+  const major = Number(match[1])
+  const minor = Number(match[2])
+  const patch = Number(match[3])
+  const supported = (major === 24 && minor >= 16) || (major === 26 && minor >= 1) || major > 26
+  if (!supported) {
+    throw new Error(
+      `ADE runtime requires Node 24.16+ or 26.1+ because older Node versions can corrupt ` +
+        `NUL-delimited status keys. Found v${String(major)}.${String(minor)}.${String(patch)}.`
+    )
+  }
+  return `v${String(major)}.${String(minor)}.${String(patch)}`
+}
+
+export async function stageAdeRuntime(input: AdeProfileInput & { sourceEntry: string }): Promise<{
+  sourceEntry: string
+  stagedEntry: string
+  stagedNode: string
+  runtimeDir: string
+  nodeVersion: string
+}> {
   const profile = resolveAdeProfile(input)
   const sourceEntry = resolve(input.sourceEntry)
   if (basename(sourceEntry) !== 'orcad.js') {
@@ -40,6 +68,13 @@ export async function stageAdeRuntime(
   const sourceNodeDir = join(sourceRemoteRoot, 'runtimes', `node-${runtimeNodeHash}`)
   const stagedPackageDir = join(profile.runtimeDir, 'orcad')
   const stagedNodeDir = join(profile.runtimeDir, 'runtimes', `node-${runtimeNodeHash}`)
+  const nodeVersion = await runCapture(join(sourceNodeDir, 'bin', 'node'), ['--version'])
+  if (nodeVersion.code !== 0) {
+    throw new Error(
+      `Unable to execute the ADE runtime Node binary ${join(sourceNodeDir, 'bin', 'node')}: ${nodeVersion.output}`
+    )
+  }
+  const verifiedNodeVersion = assertSupportedAdeNodeVersion(nodeVersion.output)
   await rm(profile.runtimeDir, { recursive: true, force: true })
   await mkdir(profile.runtimeDir, { recursive: true, mode: 0o700 })
   await cp(sourceDir, stagedPackageDir, { recursive: true, preserveTimestamps: true })
@@ -48,7 +83,8 @@ export async function stageAdeRuntime(
     sourceEntry,
     stagedEntry: join(stagedPackageDir, 'orcad.js'),
     stagedNode: join(stagedNodeDir, 'bin', 'node'),
-    runtimeDir: profile.runtimeDir
+    runtimeDir: profile.runtimeDir,
+    nodeVersion: verifiedNodeVersion
   }
 }
 
@@ -140,7 +176,7 @@ export async function installAdeService(
 
 async function run(command: string, args: string[]): Promise<void> {
   await new Promise<void>((resolve, reject) => {
-    const child = spawn(command, args, { stdio: 'inherit' })
+    const child = spawnProcess({ program: command, args, stdio: 'inherit' })
     child.once('error', reject)
     child.once('exit', (code) =>
       code === 0 ? resolve() : reject(new Error(`${command} exited ${String(code)}`))
@@ -152,18 +188,11 @@ async function runCapture(
   command: string,
   args: string[]
 ): Promise<{ code: number; output: string }> {
-  return await new Promise((resolve, reject) => {
-    const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] })
-    let output = ''
-    child.stdout.on('data', (chunk: Buffer) => {
-      output += chunk.toString()
-    })
-    child.stderr.on('data', (chunk: Buffer) => {
-      output += chunk.toString()
-    })
-    child.once('error', reject)
-    child.once('exit', (code) => resolve({ code: code ?? 1, output: output.trim() }))
-  })
+  const result = await runProcess({ program: command, args })
+  return {
+    code: result.code ?? 1,
+    output: `${result.stdout}${result.stderr}`.trim()
+  }
 }
 
 export async function readAdeServiceStatus(unitDir: string): Promise<Record<string, unknown>> {

@@ -28,6 +28,7 @@ Persistant ADE
 - 独立 `ORCA_INSTANCE_ID`，避免配对身份复用
 - 独立 `CODEX_HOME` 和 `CLAUDE_CONFIG_DIR`，避免会话数据库和锁文件相互污染
 - systemd 资源边界包含 `MemoryMax=8G`、`CPUQuota=400%`、`TasksMax=1024` 和 `NoNewPrivileges`
+- staging 会先检查 Node 版本，只接受 Node 24.16+ 或 26.1+，避免旧运行时截断状态缓存中的 NUL 分隔键
 
 ## 只读验证
 

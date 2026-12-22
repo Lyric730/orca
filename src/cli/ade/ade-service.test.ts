@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { renderAdeSystemdUnit } from './ade-service'
+import { assertSupportedAdeNodeVersion, renderAdeSystemdUnit } from './ade-service'
 
 describe('Persistant ADE service unit', () => {
+  it('accepts the Node versions that preserve ADE status cache keys', () => {
+    expect(assertSupportedAdeNodeVersion('v24.16.0')).toBe('v24.16.0')
+    expect(assertSupportedAdeNodeVersion('v24.22.3\n')).toBe('v24.22.3')
+    expect(assertSupportedAdeNodeVersion('v26.1.0')).toBe('v26.1.0')
+    expect(assertSupportedAdeNodeVersion('v27.0.0')).toBe('v27.0.0')
+  })
+
+  it('rejects runtimes known to truncate NUL-delimited status keys', () => {
+    expect(() => assertSupportedAdeNodeVersion('v22.22.3')).toThrow(/requires Node 24\.16\+/)
+    expect(() => assertSupportedAdeNodeVersion('v24.13.0')).toThrow(/Found v24\.13\.0/)
+    expect(() => assertSupportedAdeNodeVersion('not-a-version')).toThrow(/Unable to determine/)
+  })
+
   it('renders a separate supervised service with resource limits', () => {
     const rendered = renderAdeSystemdUnit({
       homeDir: '/home/alice',
