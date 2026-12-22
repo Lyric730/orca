@@ -41,6 +41,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Install mobile dependencies
+        uses: ./.github/actions/install-mobile-dependencies
+
       - name: Build desktop assets
         run: pnpm run build:desktop
 
