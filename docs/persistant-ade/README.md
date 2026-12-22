@@ -77,7 +77,7 @@ orca ade service install \
 这个动作仍然只在明确执行 `service install` 时发生。`--dry-run --source` 会被拒绝，避免
 预览命令修改 runtime 目录。
 
-安装后验证。
+安装后验证。`doctor --json` 还会显示实际 staging 的 ADE 版本、Node 版本和 runtime hash，方便确认当前连接的服务身份。
 
 ```bash
 systemctl --user status persistant-ade.service

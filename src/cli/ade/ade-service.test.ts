@@ -2,7 +2,12 @@ import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { assertSupportedAdeNodeVersion, renderAdeSystemdUnit, stageAdeRuntime } from './ade-service'
+import {
+  assertSupportedAdeNodeVersion,
+  readAdeRuntimeIdentity,
+  renderAdeSystemdUnit,
+  stageAdeRuntime
+} from './ade-service'
 
 const RUNTIME_NODE_HASH = 'a'.repeat(64)
 
@@ -46,6 +51,22 @@ describe('Persistant ADE service unit', () => {
       expect(staged.nodeVersion).toBe('v24.22.3')
       expect(await readFile(staged.stagedEntry, 'utf8')).toContain('test runtime')
       expect(await readFile(staged.stagedNode, 'utf8')).toContain('v24.22.3')
+      expect(
+        await readAdeRuntimeIdentity({
+          homeDir: join(tempRoot, 'home'),
+          rootDir: join(tempRoot, 'home', '.persistant-ade'),
+          dataDir: join(tempRoot, 'home', '.persistant-ade', 'data'),
+          runtimeDir: staged.runtimeDir,
+          providerHomeDir: join(tempRoot, 'home', '.persistant-ade', 'provider-home'),
+          port: 6810,
+          bind: '127.0.0.1',
+          serviceName: 'persistant-ade.service',
+          instanceId: 'persistant-ade'
+        })
+      ).toEqual({
+        nodeHash: RUNTIME_NODE_HASH,
+        nodeVersion: 'v24.22.3'
+      })
     } finally {
       await rm(tempRoot, { recursive: true, force: true })
     }

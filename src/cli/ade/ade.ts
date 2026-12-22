@@ -5,6 +5,7 @@ import { RuntimeClientError } from '../runtime/connection/types'
 import {
   checkAdePort,
   installAdeService,
+  readAdeRuntimeIdentity,
   readAdeServiceStatus,
   renderAdeSystemdUnit,
   stageAdeRuntime,
@@ -156,7 +157,8 @@ export const ADE_HANDLERS: Record<string, CommandHandler> = {
   'ade doctor': async ({ flags, json }) => {
     const profile = profileFromFlags(flags)
     const endpoint = await checkAdePort(profile)
-    emit({ profile, endpoint, officialProfileUnaffected: true }, json)
+    const runtime = await readAdeRuntimeIdentity(profile)
+    emit({ profile, endpoint, runtime, officialProfileUnaffected: true }, json)
   },
   'ade service render': async ({ flags, json }) => {
     const rendered = renderFromFlags(flags)

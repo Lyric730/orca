@@ -213,6 +213,42 @@ export async function readAdeServiceStatus(unitDir: string): Promise<Record<stri
   }
 }
 
+export type AdeRuntimeIdentity = {
+  version?: string
+  nodeHash?: string
+  nodeVersion?: string
+}
+
+export async function readAdeRuntimeIdentity(profile: AdeProfile): Promise<AdeRuntimeIdentity> {
+  const readOptional = async (path: string): Promise<string | undefined> => {
+    try {
+      const value = (await readFile(path, 'utf8')).trim()
+      return value || undefined
+    } catch (error) {
+      if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') {
+        return undefined
+      }
+      throw error
+    }
+  }
+
+  const version = await readOptional(join(profile.runtimeDir, 'orcad', '.version'))
+  const nodeHash = await readOptional(join(profile.runtimeDir, 'orcad', '.runtime-node'))
+  if (!nodeHash || !/^[a-f0-9]{64}$/u.test(nodeHash)) {
+    return { version, nodeHash }
+  }
+
+  const nodePath = join(profile.runtimeDir, 'runtimes', `node-${nodeHash}`, 'bin', 'node')
+  if (!existsSync(nodePath)) {
+    return { version, nodeHash }
+  }
+  const nodeResult = await runCapture(nodePath, ['--version'])
+  if (nodeResult.code !== 0) {
+    return { version, nodeHash }
+  }
+  return { version, nodeHash, nodeVersion: assertSupportedAdeNodeVersion(nodeResult.output) }
+}
+
 export async function uninstallAdeService(unitDir: string): Promise<Record<string, unknown>> {
   const profile = resolveAdeProfile()
   const unitPath = `${unitDir}/${profile.serviceName}`

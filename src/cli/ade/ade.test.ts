@@ -31,6 +31,7 @@ vi.mock('../accounts/account.js', () => ({
 vi.mock('./ade-service', () => ({
   checkAdePort: vi.fn(),
   installAdeService: state.installed,
+  readAdeRuntimeIdentity: vi.fn(),
   readAdeServiceStatus: vi.fn(),
   renderAdeSystemdUnit: state.rendered,
   stageAdeRuntime: state.staged,

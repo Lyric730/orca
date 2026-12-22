@@ -118,7 +118,8 @@ export const ADE_COMMAND_SPECS: CommandSpec[] = [
     usage: 'orca ade doctor [--port <port>] [--bind <ip>] [--json]',
     allowedFlags: ADE_FLAGS,
     notes: [
-      'The check opens only the configured ADE port and does not contact the official Orca port 6800.'
+      'The check opens only the configured ADE port and does not contact the official Orca port 6800.',
+      'The result includes the staged ADE runtime version, Node version and runtime hash when available.'
     ]
   },
   {
