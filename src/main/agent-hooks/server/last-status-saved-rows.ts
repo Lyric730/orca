@@ -3,13 +3,28 @@ import { parseKeyedJsonRows } from '../../sqlite/row-cache/keyed-json-row-cache'
 import { LAST_STATUS_FILE_VERSION } from './server-constants'
 import type { LastStatusFile } from './server-types'
 
-type RowKind = 'entry' | 'commitment' | 'exits'
+type RowKind = 'entry' | 'commitment' | 'exits' | 'exit'
+// Orca refuses to start on Node versions that truncate NULs in SQLite TEXT values. Keep the
+// established separator so supported runtimes retain the existing cache schema and data.
+export const ROW_KEY_SEPARATOR = '\u0000'
+const LEGACY_ROW_KEY_SEPARATOR = '\u0001'
 
 // Follows LAST_STATUS_FILE_VERSION (a mismatched cache rebuilds empty, as the file did); the
 // low digits version the row layout.
 export const LAST_STATUS_SCHEMA_VERSION = LAST_STATUS_FILE_VERSION * 100 + 2
 
-const rowKey = (kind: RowKind, key: string): string => `${kind}\u0000${key}`
+export const rowKey = (kind: RowKind, key: string): string => `${kind}${ROW_KEY_SEPARATOR}${key}`
+
+export function parseRowKey(id: string): { kind: string; key: string } | null {
+  const separator = id.indexOf(ROW_KEY_SEPARATOR)
+  const legacySeparator = id.indexOf(LEGACY_ROW_KEY_SEPARATOR)
+  const indexes = [separator, legacySeparator].filter((value) => value >= 0)
+  const index = indexes.length > 0 ? Math.min(...indexes) : -1
+  if (index < 0) {
+    return null
+  }
+  return { kind: id.slice(0, index), key: id.slice(index + 1) }
+}
 
 /** One row per pane entry and per authority commitment, plus the exit list. */
 export function rowsOf(file: LastStatusFile): KeyedJsonRow[] {
@@ -35,9 +50,11 @@ export function assemble(rows: readonly KeyedJsonRow[]): Required<LastStatusFile
     agentExits: []
   }
   for (const { key: id, value } of parseKeyedJsonRows(rows)) {
-    const separator = id.indexOf('\u0000')
-    const kind = id.slice(0, separator)
-    const key = id.slice(separator + 1)
+    const parsed = parseRowKey(id)
+    if (!parsed) {
+      continue
+    }
+    const { kind, key } = parsed
     if (kind === 'entry') {
       Object.assign(file.entries, { [key]: value })
     } else if (kind === 'commitment') {
