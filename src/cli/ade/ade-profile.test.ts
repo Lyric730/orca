@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   assertAdeEnvironment,
+  inspectAdeIsolation,
   buildAdeEnvironment,
   renderAdeShellEnvironment,
   resolveAdeProfile
@@ -55,5 +56,24 @@ describe('Persistant ADE profile isolation', () => {
     expect(shell).toContain("export ORCA_USER_DATA='/home/alice/o'\\''connor/.persistant-ade/data'")
     expect(shell).toContain("export PATH='/usr/bin:/opt/agent tools'")
     expect(shell).toContain("export PERSISTANT_ADE_ROOT='/home/alice/o'\\''connor/.persistant-ade'")
+  })
+})
+
+describe('inspectAdeIsolation', () => {
+  it('reports the isolated profile as safe', () => {
+    const profile = resolveAdeProfile({ homeDir: '/home/alice' })
+    const report = inspectAdeIsolation(profile)
+    expect(report.ok).toBe(true)
+    expect(report.checks.every((check) => check.ok)).toBe(true)
+  })
+
+  it('reports an official-port conflict instead of claiming safety', () => {
+    const profile = resolveAdeProfile({ homeDir: '/home/alice', port: 6801 })
+    const unsafe = { ...profile, port: 6800 }
+    const report = inspectAdeIsolation(unsafe)
+    expect(report.ok).toBe(false)
+    expect(report.checks.find((check) => check.name === 'port-separated')).toMatchObject({
+      ok: false
+    })
   })
 })

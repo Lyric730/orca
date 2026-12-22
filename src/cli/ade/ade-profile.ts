@@ -29,6 +29,15 @@ export type AdeProfile = {
 
 export type AdeEnvironment = Record<string, string>
 
+export type AdeIsolationReport = {
+  ok: boolean
+  checks: {
+    name: string
+    ok: boolean
+    detail: string
+  }[]
+}
+
 const OFFICIAL_ROOTS = ['.orca', '.orca-remote'] as const
 
 function absolute(value: string, base: string): string {
@@ -159,4 +168,55 @@ export function assertAdeEnvironment(
       throw new Error(`${key} points into an official Orca directory: ${value}`)
     }
   }
+}
+
+/**
+ * Report the separation guarantees that can be checked without touching the
+ * running official Orca process. Keeping this explicit prevents `ade doctor`
+ * from presenting a hard-coded isolation claim.
+ */
+export function inspectAdeIsolation(profile: AdeProfile): AdeIsolationReport {
+  const officialRoots = OFFICIAL_ROOTS.map((name) => resolve(profile.homeDir, name))
+  const managedPaths = [
+    ['rootDir', profile.rootDir],
+    ['dataDir', profile.dataDir],
+    ['runtimeDir', profile.runtimeDir],
+    ['providerHomeDir', profile.providerHomeDir]
+  ] as const
+  const checks: AdeIsolationReport['checks'] = []
+  const add = (name: string, ok: boolean, detail: string) => checks.push({ name, ok, detail })
+
+  add(
+    'port-separated',
+    profile.port !== 6800,
+    `ADE port ${String(profile.port)}${profile.port === 6800 ? ' conflicts with official port 6800' : ''}`
+  )
+  for (const [label, path] of managedPaths) {
+    const conflict = officialRoots.find(
+      (official) => isWithin(path, official) || isWithin(official, path)
+    )
+    add(
+      `${label}-outside-official-roots`,
+      conflict === undefined,
+      conflict === undefined
+        ? `${path} is outside ~/.orca and ~/.orca-remote`
+        : `${path} overlaps ${conflict}`
+    )
+  }
+  const environment = buildAdeEnvironment(profile)
+  try {
+    assertAdeEnvironment(environment, profile.homeDir)
+    add(
+      'provider-environment-separated',
+      true,
+      'provider credentials point into the ADE provider home'
+    )
+  } catch (error) {
+    add(
+      'provider-environment-separated',
+      false,
+      error instanceof Error ? error.message : String(error)
+    )
+  }
+  return { ok: checks.every((check) => check.ok), checks }
 }

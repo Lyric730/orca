@@ -11,7 +11,12 @@ import {
   stageAdeRuntime,
   uninstallAdeService
 } from './ade-service'
-import { buildAdeEnvironment, renderAdeShellEnvironment, resolveAdeProfile } from './ade-profile'
+import {
+  buildAdeEnvironment,
+  inspectAdeIsolation,
+  renderAdeShellEnvironment,
+  resolveAdeProfile
+} from './ade-profile'
 
 function optionalString(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined
@@ -158,7 +163,17 @@ export const ADE_HANDLERS: Record<string, CommandHandler> = {
     const profile = profileFromFlags(flags)
     const endpoint = await checkAdePort(profile)
     const runtime = await readAdeRuntimeIdentity(profile)
-    emit({ profile, endpoint, runtime, officialProfileUnaffected: true }, json)
+    const isolation = inspectAdeIsolation(profile)
+    emit(
+      {
+        profile,
+        endpoint,
+        runtime,
+        isolation,
+        officialProfileUnaffected: isolation.ok
+      },
+      json
+    )
   },
   'ade service render': async ({ flags, json }) => {
     const rendered = renderFromFlags(flags)
