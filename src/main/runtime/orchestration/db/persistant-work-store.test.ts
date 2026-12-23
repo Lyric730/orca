@@ -145,6 +145,20 @@ describe('Persistant work store', () => {
     db.close()
   })
 
+  it('keeps a worker that is still starting in the running group', () => {
+    const db = new OrchestrationDb(':memory:')
+    const work = db.createPersistantWork({ ...base, state: 'active' })
+    addDispatch(db, 'starting', 'completed')
+    db.db
+      .prepare("INSERT INTO worker_dispatches (dispatch_id, state) VALUES ('starting', 'starting')")
+      .run()
+    db.linkPersistantWorkDispatch(work.id, 'starting')
+    const [item] = db.getPersistantWorkBoard()
+    expect(item?.workers).toEqual({ total: 1, running: 1, failed: 0 })
+    expect(item?.group).toBe('running')
+    db.close()
+  })
+
   it('does not mark work complete without settled evidence', () => {
     const db = new OrchestrationDb(':memory:')
     const work = db.createPersistantWork(base)

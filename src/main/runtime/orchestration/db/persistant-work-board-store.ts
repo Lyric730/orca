@@ -11,6 +11,7 @@ import type {
 type DispatchRow = {
   id: string
   status: string
+  worker_state: string | null
   task_id: string | null
   assignee_handle: string | null
   assignee_orca_session_id: string | null
@@ -58,12 +59,14 @@ const WORK_DISPATCHES_SQL = `
   )
   SELECT d.id, d.status, d.task_id, d.assignee_handle, d.assignee_orca_session_id,
          d.progress_note, d.progress_updated_at, d.completed_at, d.created_at,
-         t.task_title, t.result AS task_result
-  FROM dispatch_contexts d LEFT JOIN tasks t ON t.id = d.task_id
+         t.task_title, t.result AS task_result, wd.state AS worker_state
+  FROM dispatch_contexts d
+  LEFT JOIN tasks t ON t.id = d.task_id
+  LEFT JOIN worker_dispatches wd ON wd.dispatch_id = d.id
   WHERE d.id IN (SELECT id FROM linked)
   ORDER BY d.created_at`
 
-const RUNNING = new Set(['pending', 'dispatched'])
+const RUNNING = new Set(['pending', 'dispatched', 'starting'])
 const FAILED = new Set(['failed', 'circuit_broken'])
 
 function workDispatches(db: OrchestrationDb, workId: string): DispatchRow[] {
@@ -198,7 +201,8 @@ export function attachPersistantWorkBoard(ctor: { prototype: object }): void {
         const dispatches = workDispatches(this, work.id)
         const workers = {
           total: dispatches.length,
-          running: dispatches.filter((d) => RUNNING.has(d.status)).length,
+          running: dispatches.filter((d) => RUNNING.has(d.status) || d.worker_state === 'starting')
+            .length,
           failed: dispatches.filter((d) => FAILED.has(d.status)).length
         }
         const decisions = decisionsFor<{
