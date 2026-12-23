@@ -273,6 +273,8 @@ function resolveClaudeInvocation(
 ): ClaudeSpawnConfig {
   const inheritedEnv = { ...process.env }
   stripInheritedAgentSessionEnv(inheritedEnv)
+  // It outranks CLAUDE_CONFIG_DIR, so a new account's sign-in would replace the login stored there.
+  delete inheritedEnv.CLAUDE_SECURESTORAGE_CONFIG_DIR
   const loginEnv = (overrides: NodeJS.ProcessEnv): NodeJS.ProcessEnv =>
     overlayEnvironmentVariables(inheritedEnv, overrides, process.platform)
   const spawnConfig = interactiveLogin

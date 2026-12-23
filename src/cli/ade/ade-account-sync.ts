@@ -7,8 +7,8 @@ type JsonObject = Record<string, unknown>
 
 export type AdeAccountSyncResult = {
   agent: 'claude' | 'codex'
-  /** `own-login` means the ADE signed in by itself, so its credentials are left alone. */
-  status: 'synced' | 'unchanged' | 'not-signed-in' | 'own-login' | 'expired'
+  /** `shared` is the server's own login used in place; `own-login` means the ADE signed in by itself, so its credentials are left alone. */
+  status: 'shared' | 'synced' | 'unchanged' | 'not-signed-in' | 'own-login' | 'expired'
   expiresAt: string | null
 }
 
@@ -69,14 +69,14 @@ function jwtExpiry(token: unknown): number | null {
   }
 }
 
-async function syncLogin(input: {
-  agent: AdeAccountSyncResult['agent']
+async function lendCodexLogin(input: {
   target: string
   shared: JsonObject | null
   ownLogin: (current: JsonObject) => boolean
   expiry: number | null
 }): Promise<AdeAccountSyncResult> {
-  const { agent, target, shared, expiry } = input
+  const agent = 'codex'
+  const { target, shared, expiry } = input
   const expiresAt = expiry === null ? null : new Date(expiry).toISOString()
   const current = await readJson(target)
   if (current && input.ownLogin(current)) {
@@ -115,38 +115,29 @@ async function prepareClaudeStartup(officialDir: string, adeDir: string): Promis
   }
 }
 
+/** Whether the server's own Claude login, which the ADE reads in place, is there to use. */
+async function shareClaudeLogin(profile: AdeProfile): Promise<AdeAccountSyncResult> {
+  const officialDir = join(profile.homeDir, '.claude')
+  const adeDir = join(profile.providerHomeDir, '.claude')
+  const oauth = (await readJson(join(officialDir, '.credentials.json')))?.claudeAiOauth
+  const signedIn = isObject(oauth) && Boolean(oauth.accessToken)
+  if (signedIn) {
+    await prepareClaudeStartup(officialDir, adeDir)
+  }
+  return { agent: 'claude', status: signedIn ? 'shared' : 'not-signed-in', expiresAt: null }
+}
+
 /**
- * Lend this machine's Claude and Codex logins to the ADE without their refresh tokens. Refreshing
- * rotates that token, so an ADE holding it could sign the official Orca out.
+ * Let the ADE use this machine's logins. Claude can keep its login apart from its settings, so the
+ * ADE shares the real one. Codex cannot, so it gets a copy without the refresh token: refreshing
+ * rotates that token, and an ADE holding it could sign the official Orca out.
  */
 export async function syncAdeAccounts(profile: AdeProfile): Promise<AdeAccountSyncResult[]> {
-  const officialClaude = join(profile.homeDir, '.claude')
-  const adeClaude = join(profile.providerHomeDir, '.claude')
-  const oauth = (await readJson(join(officialClaude, '.credentials.json')))?.claudeAiOauth
-  let claudeShared: JsonObject | null = null
-  let claudeExpiry: number | null = null
-  if (isObject(oauth) && oauth.accessToken) {
-    const { refreshToken: _token, refreshTokenExpiresAt: _expiry, ...lent } = oauth
-    // Only the login: MCP server tokens in the same file stay with the official profile.
-    claudeShared = { claudeAiOauth: lent }
-    claudeExpiry = typeof oauth.expiresAt === 'number' ? oauth.expiresAt : null
-  }
-  const claude = await syncLogin({
-    agent: 'claude',
-    target: join(adeClaude, '.credentials.json'),
-    shared: claudeShared,
-    ownLogin: ({ claudeAiOauth }) => isObject(claudeAiOauth) && Boolean(claudeAiOauth.refreshToken),
-    expiry: claudeExpiry
-  })
-  if (claude.status !== 'not-signed-in') {
-    await prepareClaudeStartup(officialClaude, adeClaude)
-  }
-
+  const claude = await shareClaudeLogin(profile)
   const auth = await readJson(join(profile.homeDir, '.codex', 'auth.json'))
   const tokens = auth?.tokens
   const signedIn = isObject(tokens) && Boolean(tokens.access_token)
-  const codex = await syncLogin({
-    agent: 'codex',
+  const codex = await lendCodexLogin({
     target: join(profile.providerHomeDir, '.codex', 'auth.json'),
     // Codex refuses a login file without this field, so it is emptied rather than removed.
     shared: auth && signedIn ? { ...auth, tokens: { ...tokens, refresh_token: '' } } : null,

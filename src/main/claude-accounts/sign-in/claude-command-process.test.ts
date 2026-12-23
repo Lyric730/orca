@@ -54,3 +54,32 @@ describe('runClaudeCommandProcess Windows interactive login', () => {
     )
   })
 })
+
+describe('runClaudeCommandProcess login store', () => {
+  afterEach(() => {
+    Object.defineProperty(process, 'platform', platform)
+    vi.unstubAllEnvs()
+  })
+
+  it('signs a new account in to its own folder when this Orca shares a login', async () => {
+    Object.defineProperty(process, 'platform', { configurable: true, value: 'linux' })
+    vi.stubEnv('CLAUDE_SECURESTORAGE_CONFIG_DIR', '/home/alice/.claude')
+    resolveClaudeCommand.mockReturnValue('/usr/bin/claude')
+    const child = Object.assign(new EventEmitter(), {
+      stdout: new EventEmitter(),
+      stderr: new EventEmitter()
+    })
+    spawnProcess.mockReset().mockReturnValue(child)
+    const login = runClaudeCommandProcess(
+      ['auth', 'login'],
+      { windowsPath: '/data/account', linuxPath: null, wslDistro: null },
+      60_000
+    )
+    child.emit('close', 0)
+    child.emit('exit', 0)
+    await login
+    const { env } = spawnProcess.mock.calls[0]![0]
+    expect(env.CLAUDE_CONFIG_DIR).toBe('/data/account')
+    expect(env).not.toHaveProperty('CLAUDE_SECURESTORAGE_CONFIG_DIR')
+  })
+})

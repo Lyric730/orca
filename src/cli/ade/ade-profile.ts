@@ -135,7 +135,9 @@ export function buildAdeEnvironment(
     ORCA_USER_DATA_PATH: profile.dataDir,
     ORCA_INSTANCE_ID: profile.instanceId,
     CODEX_HOME: `${profile.providerHomeDir}/.codex`,
-    CLAUDE_CONFIG_DIR: `${profile.providerHomeDir}/.claude`
+    CLAUDE_CONFIG_DIR: `${profile.providerHomeDir}/.claude`,
+    // One Claude login per server: Claude locks and refreshes it here for every session, ADE or not.
+    CLAUDE_SECURESTORAGE_CONFIG_DIR: `${profile.homeDir}/.claude`
   }
 }
 
@@ -209,7 +211,7 @@ export function inspectAdeIsolation(profile: AdeProfile): AdeIsolationReport {
     add(
       'provider-environment-separated',
       true,
-      'provider credentials point into the ADE provider home'
+      'provider settings and sessions stay in the ADE provider home; Claude uses the server login'
     )
   } catch (error) {
     add(

@@ -110,7 +110,7 @@ orca ade service uninstall
 
 ## Provider 凭据原则
 
-ADE 不共享完整的 `~/.claude` 或 `~/.codex`。这些目录包含会话记录、SQLite、锁文件和运行状态。后续接入真实 AI 账号时，应把凭据复制到 `provider-home/.claude` 和 `provider-home/.codex`，或者在 ADE 的独立环境中重新登录。复制前需要先确认各工具的凭据文件格式和刷新策略。
+ADE 不共享完整的 `~/.claude` 或 `~/.codex`。这些目录包含会话记录、SQLite、锁文件和运行状态。账号用 `orca ade account sync` 共用服务器上已有的登录，见下一节。
 
 ### 共用服务器上已登录的账号
 
@@ -118,7 +118,8 @@ ADE 不共享完整的 `~/.claude` 或 `~/.codex`。这些目录包含会话记�
 orca ade account sync
 ```
 
-这条命令把官方 `~/.claude`、`~/.codex` 里的访问令牌借给 ADE，不复制刷新令牌和 MCP 令牌，所以 ADE 不会让官方 Orca 掉线。令牌到期后需要再执行一次。ADE 自己登录过的账号不会被覆盖。
+- **Claude**：ADE 直接使用服务器上 `~/.claude` 里的那一份登录，不复制。ADE 的服务环境设置了 `CLAUDE_SECURESTORAGE_CONFIG_DIR`，只让登录共用，设置、会话和 hooks 仍在 ADE 自己的目录。令牌由 Claude 自己换新，所有会话共用同一把锁。这条命令只需执行一次。
+- **Codex**：没有对应的设置，所以借给 ADE 一份不含刷新令牌的副本，避免官方 Orca 掉线。到期后要再执行一次。ADE 自己登录过的 Codex 账号不会被覆盖。
 
 它还会跳过 Claude 的首次引导。跳过权限确认的警告只有在官方配置里已经接受过时才会沿用。项目上级目录有 `.mcp.json` 时，Claude 仍会询问是否启用其中的 MCP 服务，需要人工选择一次。
 
@@ -129,7 +130,6 @@ orca ade account sync
 ```bash
 eval "$(orca ade env --shell)"
 orca account list
-orca account add --agent claude
 orca account add --agent codex
 ```
 
@@ -137,7 +137,6 @@ orca account add --agent codex
 
 ```bash
 orca ade account list
-orca ade account add --agent claude
 orca ade account add --agent codex
 ```
 
@@ -156,7 +155,7 @@ orca ade account add --agent codex
 
 - 独立服务已经安装在服务器，systemd 状态和 6810 端口已验证
 - 官方 Windows 和手机 Orca 不会自动发现 ADE。ADE 需要单独的配对入口或后续的网页/PWA 客户端
-- ADE 的 Claude、Codex 账号目录已经隔离，当前账号列表为空，真实登录和长流程仍需单独验收
+- Claude 使用服务器登录，派发、并行、重试和重启恢复已用小任务验收。Codex 真实任务和长流程仍需单独验收
 - 手机接入需要 Relay 登录或可从手机访问的 pairing address。服务器当前是 loopback 监听，`orca ade pair --mobile` 会明确拒绝不可达地址。通过隧道配对时要显式使用 `orca ade pair --mobile --address 127.0.0.1:6810`。当前 Relay 登录尚未配置
 - Windows 安装包已经由 GitHub Actions 的 Windows runner 构建，最近一次构建对应提交 `963d30d55`。安装包仍需要在真实 Windows 机器上安装并验收
 - ADE runtime 的构建版本来自当前源码包，可能和官方 Orca 发布版本不同。协议配对和状态调用已验证，Windows 真机兼容性仍需单独验收

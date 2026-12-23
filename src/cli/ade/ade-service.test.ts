@@ -108,6 +108,7 @@ describe('Persistant ADE service unit', () => {
     expect(rendered.content).toContain(
       'CODEX_HOME=/home/alice/.persistant-ade/provider-home/.codex'
     )
+    expect(rendered.content).toContain('CLAUDE_SECURESTORAGE_CONFIG_DIR=/home/alice/.claude')
     expect(rendered.content).toContain('MemoryMax=8G')
     expect(rendered.content).toContain('TasksMax=1024')
   })

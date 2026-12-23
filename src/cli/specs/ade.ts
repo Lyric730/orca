@@ -35,11 +35,12 @@ export const ADE_COMMAND_SPECS: CommandSpec[] = [
     path: ['ade', 'account', 'add'],
     summary: 'Add an AI provider account inside the isolated Persistant ADE profile',
     usage:
-      'orca ade account add [--agent claude|codex|opencode|devin] [--label <name>] [--integration <id>] [--method <id>] [--answer <key=value>]... [--json]',
+      'orca ade account add [--agent codex|opencode|devin] [--label <name>] [--integration <id>] [--method <id>] [--answer <key=value>]... [--json]',
     allowedFlags: ADE_FLAGS,
     repeatableFlags: ['answer'],
     notes: [
-      'The login and saved credentials use ADE provider-home and never use the official Orca account directories.'
+      'The login and saved credentials use ADE provider-home and never use the official Orca account directories.',
+      'Claude is not offered: ADE uses the Claude login of this server.'
     ]
   },
   {
@@ -50,12 +51,12 @@ export const ADE_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['ade', 'account', 'sync'],
-    summary: "Lend this machine's Claude and Codex logins to Persistant ADE",
+    summary: "Let Persistant ADE use this machine's Claude and Codex logins",
     usage: 'orca ade account sync [--json]',
     allowedFlags: ADE_FLAGS,
     notes: [
-      'Copies access tokens only, never refresh tokens, so ADE cannot sign the official Orca out. Run it again after a token expires.',
-      'A login made with `orca ade account add` is never replaced.'
+      'Claude uses the login of this server in place, so it needs this only once. Codex gets a copy without the refresh token; run it again after that expires.',
+      'A Codex login made with `orca ade account add` is never replaced.'
     ]
   },
   {

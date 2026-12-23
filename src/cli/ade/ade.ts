@@ -120,7 +120,15 @@ async function withAdeEnvironment(
 }
 
 export const ADE_HANDLERS: Record<string, CommandHandler> = {
-  'ade account add': (ctx) => delegateAccount('account add', ctx),
+  'ade account add': async (ctx) => {
+    if ((ctx.flags.get('agent') ?? 'claude') === 'claude') {
+      throw new RuntimeClientError(
+        'invalid_argument',
+        "ADE uses this server's Claude login, so it has no Claude account of its own. Sign in with `claude auth login` on the server, then run `orca ade account sync`."
+      )
+    }
+    await delegateAccount('account add', ctx)
+  },
   'ade account list': (ctx) => delegateAccount('account list', ctx),
   'ade account select': (ctx) => delegateAccount('account select', ctx),
   'ade account rm': (ctx) => delegateAccount('account rm', ctx),

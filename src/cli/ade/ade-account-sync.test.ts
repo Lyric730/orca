@@ -43,41 +43,30 @@ describe('ADE account sync', () => {
   })
   afterEach(() => rm(home, { recursive: true, force: true }))
 
-  it('lends logins without any refresh or MCP token, and leaves the originals alone', async () => {
+  it('uses the Claude login in place and lends Codex without its refresh token', async () => {
     await put('.claude/.credentials.json', claudeLogin('one'))
     await put('.codex/auth.json', codexLogin())
     const before = [await get('.claude/.credentials.json'), await get('.codex/auth.json')]
 
-    expect((await sync()).map((result) => result.status)).toEqual(['synced', 'synced'])
-    const lent = JSON.stringify([
-      await get(`${ADE_CLAUDE}/.credentials.json`),
-      await get(ADE_CODEX)
-    ])
-    expect(lent).toContain('"accessToken":"one"')
-    expect(lent).not.toMatch(/claude-refresh|codex-refresh|mcp-secret/)
+    expect((await sync()).map((result) => result.status)).toEqual(['shared', 'synced'])
+    await expect(get(`${ADE_CLAUDE}/.credentials.json`)).rejects.toThrow(/ENOENT/)
+    expect(JSON.stringify(await get(ADE_CODEX))).not.toContain('codex-refresh')
     expect([await get('.claude/.credentials.json'), await get('.codex/auth.json')]).toEqual(before)
     if (process.platform !== 'win32') {
-      const { mode } = await stat(join(home, ADE_CLAUDE, '.credentials.json'))
-      expect(mode & 0o777).toBe(0o600)
+      expect((await stat(join(home, ADE_CODEX))).mode & 0o777).toBe(0o600)
     }
-
-    expect((await sync()).map((result) => result.status)).toEqual(['unchanged', 'unchanged'])
-    await put('.claude/.credentials.json', claudeLogin('two'))
-    expect((await sync())[0]!.status).toBe('synced')
-    expect(await get(`${ADE_CLAUDE}/.credentials.json`)).toMatchObject({
-      claudeAiOauth: { accessToken: 'two' }
-    })
+    expect((await sync()).map((result) => result.status)).toEqual(['shared', 'unchanged'])
   })
 
-  it('never replaces a login the ADE made itself, nor lends an expired one', async () => {
-    await put('.claude/.credentials.json', claudeLogin('official'))
-    await put(`${ADE_CLAUDE}/.credentials.json`, claudeLogin('own'))
+  it('never replaces a Codex login the ADE made itself, nor lends an expired one', async () => {
     await put('.codex/auth.json', codexLogin(Date.now() - HOUR))
-    expect((await sync()).map((result) => result.status)).toEqual(['own-login', 'expired'])
-    expect(await get(`${ADE_CLAUDE}/.credentials.json`)).toMatchObject({
-      claudeAiOauth: { accessToken: 'own' }
-    })
+    expect((await sync()).map((result) => result.status)).toEqual(['not-signed-in', 'expired'])
     await expect(get(ADE_CODEX)).rejects.toThrow(/ENOENT/)
+
+    await put(ADE_CODEX, codexLogin())
+    await put('.codex/auth.json', codexLogin(Date.now() + 2 * HOUR))
+    expect((await sync())[1]!.status).toBe('own-login')
+    expect(JSON.stringify(await get(ADE_CODEX))).toContain('codex-refresh')
   })
 
   it('carries over the permission warning only when the person accepted it', async () => {
