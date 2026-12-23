@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
+import { randomUUID } from 'node:crypto'
 import { createConnection } from 'node:net'
 import { runProcess, spawnProcess } from '@orca/process-host'
 import {
@@ -66,8 +67,6 @@ export async function stageAdeRuntime(input: AdeProfileInput & { sourceEntry: st
     throw new Error(`Runtime package has no valid .runtime-node reference: ${sourceDir}`)
   }
   const sourceNodeDir = join(sourceRemoteRoot, 'runtimes', `node-${runtimeNodeHash}`)
-  const stagedPackageDir = join(profile.runtimeDir, 'orcad')
-  const stagedNodeDir = join(profile.runtimeDir, 'runtimes', `node-${runtimeNodeHash}`)
   const nodeVersion = await runCapture(join(sourceNodeDir, 'bin', 'node'), ['--version'])
   if (nodeVersion.code !== 0) {
     throw new Error(
@@ -75,14 +74,37 @@ export async function stageAdeRuntime(input: AdeProfileInput & { sourceEntry: st
     )
   }
   const verifiedNodeVersion = assertSupportedAdeNodeVersion(nodeVersion.output)
-  await rm(profile.runtimeDir, { recursive: true, force: true })
-  await mkdir(profile.runtimeDir, { recursive: true, mode: 0o700 })
-  await cp(sourceDir, stagedPackageDir, { recursive: true, preserveTimestamps: true })
-  await cp(sourceNodeDir, stagedNodeDir, { recursive: true, preserveTimestamps: true })
+  // Build beside the live runtime and switch directory names only after every file copied.
+  // A failed download or copy must leave the previously working ADE runtime intact.
+  const stagingDir = `${profile.runtimeDir}.staging-${randomUUID()}`
+  const previousDir = `${profile.runtimeDir}.previous-${randomUUID()}`
+  const stagedPackage = join(stagingDir, 'orcad')
+  const stagedNode = join(stagingDir, 'runtimes', `node-${runtimeNodeHash}`)
+  let movedPrevious = false
+  try {
+    await rm(stagingDir, { recursive: true, force: true })
+    await mkdir(stagingDir, { recursive: true, mode: 0o700 })
+    await cp(sourceDir, stagedPackage, { recursive: true, preserveTimestamps: true })
+    await cp(sourceNodeDir, stagedNode, { recursive: true, preserveTimestamps: true })
+    if (existsSync(profile.runtimeDir)) {
+      await rename(profile.runtimeDir, previousDir)
+      movedPrevious = true
+    }
+    await rename(stagingDir, profile.runtimeDir)
+    if (movedPrevious) {
+      await rm(previousDir, { recursive: true, force: true })
+    }
+  } catch (error) {
+    await rm(stagingDir, { recursive: true, force: true }).catch(() => undefined)
+    if (movedPrevious && !existsSync(profile.runtimeDir) && existsSync(previousDir)) {
+      await rename(previousDir, profile.runtimeDir).catch(() => undefined)
+    }
+    throw error
+  }
   return {
     sourceEntry,
-    stagedEntry: join(stagedPackageDir, 'orcad.js'),
-    stagedNode: join(stagedNodeDir, 'bin', 'node'),
+    stagedEntry: join(profile.runtimeDir, 'orcad', 'orcad.js'),
+    stagedNode: join(profile.runtimeDir, 'runtimes', `node-${runtimeNodeHash}`, 'bin', 'node'),
     runtimeDir: profile.runtimeDir,
     nodeVersion: verifiedNodeVersion
   }
