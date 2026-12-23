@@ -47,12 +47,20 @@ function parseOptions(raw: string): string[] {
 
 // The linked dispatches, every worker they started, and every follow-up sent to them.
 const WORK_DISPATCHES_SQL = `
-  WITH linked AS (SELECT dispatch_id FROM persistant_work_dispatches WHERE work_id = ?)
+  WITH RECURSIVE linked(id) AS (
+    SELECT dispatch_id FROM persistant_work_dispatches WHERE work_id = ?
+    UNION
+    SELECT child.id
+    FROM dispatch_contexts child
+    JOIN linked parent
+      ON child.creator_dispatch_id = parent.id
+      OR child.follow_up_of_dispatch_id = parent.id
+  )
   SELECT d.id, d.status, d.task_id, d.assignee_handle, d.assignee_orca_session_id,
          d.progress_note, d.progress_updated_at, d.completed_at, d.created_at,
          t.task_title, t.result AS task_result
   FROM dispatch_contexts d LEFT JOIN tasks t ON t.id = d.task_id
-  WHERE d.id IN linked OR d.creator_dispatch_id IN linked OR d.follow_up_of_dispatch_id IN linked
+  WHERE d.id IN (SELECT id FROM linked)
   ORDER BY d.created_at`
 
 const RUNNING = new Set(['pending', 'dispatched'])
@@ -107,14 +115,11 @@ export function boardGroup(
   workers: { total: number; running: number; failed: number },
   decisionCount: number
 ): PersistantWorkBoardGroup {
-  if (decisionCount > 0 || state === 'blocked' || state === 'failed') {
+  if (decisionCount > 0 || state === 'blocked' || state === 'failed' || workers.failed > 0) {
     return 'needs-you'
   }
   if (workers.running > 0) {
     return 'running'
-  }
-  if (workers.failed > 0) {
-    return 'needs-you'
   }
   if (state === 'completed' || (workers.total > 0 && state !== 'paused')) {
     return 'done'

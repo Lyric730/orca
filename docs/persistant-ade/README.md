@@ -148,9 +148,11 @@ orca ade account add --agent codex
 - 官方 Windows 和手机 Orca 不会自动发现 ADE。ADE 需要单独的配对入口或后续的网页/PWA 客户端
 - ADE 的 Claude、Codex 账号目录已经隔离，当前账号列表为空，真实登录和长流程仍需单独验收
 - 手机接入需要 Relay 登录或可从手机访问的 pairing address。服务器当前是 loopback 监听，`orca ade pair --mobile` 会明确拒绝不可达地址。通过隧道配对时要显式使用 `orca ade pair --mobile --address 127.0.0.1:6810`。当前 Relay 登录尚未配置
-- Linux 服务器可以完成源码、CLI、orcad 和移动 Web 构建，但无法在缺少 Windows 原生依赖的环境生成 Windows 包。Windows 真机安装包仍需 Windows 构建机或安装完整的 Windows 依赖后再验收
+- Windows 安装包已经由 GitHub Actions 的 Windows runner 构建，最近一次构建对应提交 `963d30d55`。安装包仍需要在真实 Windows 机器上安装并验收
 - ADE runtime 的构建版本来自当前源码包，可能和官方 Orca 发布版本不同。协议配对和状态调用已验证，Windows 真机兼容性仍需单独验收
 - 资源限制是保护官方 Orca 的第一层边界，仍需结合服务器总内存和同事工作负载调整
+
+Persistent 管理看板已经接入桌面和移动 RPC。它会递归汇总 Work 关联的 helper、follow-up、进度、失败和待决策项。存在失败 worker 时，Work 会优先进入“需要你处理”，即使同一 Work 还有其他 worker 正在运行。达到两个待决策门后，系统会暂停该 Work 的新派发，等待人处理积压的决定。
 
 ## 验收顺序
 

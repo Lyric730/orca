@@ -58,6 +58,11 @@ describe('Persistant work store', () => {
     addDispatch(db, 'lead', 'dispatched', { note: 'Cards laid out' })
     addDispatch(db, 'second', 'completed', { result: 'Copy reviewed\nmore detail' })
     addDispatch(db, 'child', 'dispatched', { creator: 'lead' })
+    addDispatch(db, 'grandchild', 'failed', { creator: 'child' })
+    addDispatch(db, 'follow-up', 'completed')
+    db.db
+      .prepare('UPDATE dispatch_contexts SET follow_up_of_dispatch_id=? WHERE id=?')
+      .run('grandchild', 'follow-up')
     db.linkPersistantWorkDispatch(work.id, 'lead')
     db.linkPersistantWorkDispatch(work.id, 'second')
 
@@ -67,8 +72,11 @@ describe('Persistant work store', () => {
       state: 'active'
     })
     let [item] = db.getPersistantWorkBoard()
-    expect(item!.workers).toEqual({ total: 3, running: 2, failed: 0 })
-    expect(item!.group).toBe('running')
+    expect(item!.workers).toEqual({ total: 5, running: 2, failed: 1 })
+    expect(item!.group).toBe('needs-you')
+    expect(item!.evidence.dispatches.map((dispatch) => dispatch.id)).toEqual(
+      expect.arrayContaining(['lead', 'second', 'child', 'grandchild', 'follow-up'])
+    )
 
     db.db
       .prepare('INSERT INTO decision_gates (id, task_id, question, options) VALUES (?, ?, ?, ?)')
