@@ -6,6 +6,7 @@ import {
 import { NESTED_WORKER_MAX_DEPTH_DEFAULT } from '../../../../shared/orchestration/workers/nested-worker-depth'
 import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-text-slice'
 import type { CoordinatorRuntime, WorktreeDrift } from './coordinator-runtime-contract'
+import { shouldPausePersistantDispatch } from './persistant-dispatch-policy'
 
 export type CoordinatorDispatchReadyTasksOptions = {
   db: OrchestrationDb
@@ -27,6 +28,18 @@ export async function dispatchReadyCoordinatorTasks(
   const readyTasks = options.db.listTasks({ ready: true })
   if (readyTasks.length === 0) {
     return
+  }
+
+  if (options.workId) {
+    const pendingDecisions = options.db
+      .getPersistantWorkEvidence(options.workId)
+      .decisions.filter((decision) => decision.status === 'pending').length
+    if (shouldPausePersistantDispatch(options.workId, pendingDecisions)) {
+      options.onLog(
+        `Paused new Persistent dispatches for ${options.workId}: ${pendingDecisions} decision gates are waiting for the person`
+      )
+      return
+    }
   }
 
   const dispatchedCount = options.db.countTasksWithStatus('dispatched')
