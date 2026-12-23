@@ -68,9 +68,13 @@ export function createCoordinatorRun(
 
 export function getCoordinatorRun(this: OrchestrationDb, id: string): CoordinatorRun | undefined {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: COORDINATOR_RUN_COLUMN_LIST names every CoordinatorRun column.
-  return this.db
+  const row = this.db
     .prepare(`SELECT ${COORDINATOR_RUN_COLUMN_LIST} FROM coordinator_runs WHERE id = ?`)
     .get(id) as CoordinatorRun | undefined
+  if (!row) {
+    return undefined
+  }
+  return { ...row, scheduler_epoch: Number(row.scheduler_epoch ?? 0) }
 }
 
 export function updateCoordinatorRun(
@@ -110,7 +114,7 @@ export function claimCoordinatorRunScheduler(
   const result = this.db
     .prepare(
       `UPDATE coordinator_runs
-       SET scheduler_owner = ?, scheduler_epoch = scheduler_epoch + 1,
+       SET scheduler_owner = ?, scheduler_epoch = COALESCE(CAST(scheduler_epoch AS INTEGER), 0) + 1,
            scheduler_lease_until = ?,
            scheduler_lost_at = CASE WHEN scheduler_owner IS NOT NULL AND scheduler_owner <> ? THEN ? ELSE scheduler_lost_at END
        WHERE id = ? AND status = 'running'

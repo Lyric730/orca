@@ -44,7 +44,7 @@ export type PersistantWorkBoardItem = {
   sessionIds: string[]
   workers: { total: number; running: number; failed: number }
   progress: { text: string; at: number } | null
-  decisions: { id: string; question: string; options: string[] }[]
+  decisions: { id: string; runId: string; question: string; options: string[] }[]
   evidence: {
     tasks: { id: string; status: string; title: string | null; result: string | null }[]
     dispatches: { id: string; status: string; taskId: string | null; assignee: string | null }[]

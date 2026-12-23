@@ -141,12 +141,16 @@ export default function WorkBoardPanel(): React.JSX.Element {
           threadActions.selectThread(thread)
         }
       }}
-      onResolveDecision={async (id, option) => {
+      onResolveDecision={async (id, runId, option) => {
         if (!target) {
           return false
         }
         try {
-          await callRuntimeRpc(target, 'orchestration.gateResolve', { id, resolution: option })
+          await callRuntimeRpc(target, 'orchestration.persistant.workResolveDecision', {
+            id,
+            run: runId,
+            resolution: option
+          })
           refreshWorkBoard(target)
           return true
         } catch {

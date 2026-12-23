@@ -52,6 +52,15 @@ export const PersistantWorkUpdateParams = lazyZodSchema(() =>
 
 export const PersistantWorkBoardParams = lazyZodSchema(() => z.object({}).optional())
 
+/** Owner-facing resolution for a decision shown in the Persistent Work board. */
+export const PersistantWorkResolveDecisionParams = lazyZodSchema(() =>
+  z.object({
+    id: requiredString('Missing decision id'),
+    run: requiredString('Missing run id'),
+    resolution: requiredString('Missing resolution')
+  })
+)
+
 export const PersistantWorkBindSessionParams = lazyZodSchema(() =>
   z.object({
     workId: requiredString('Missing workId'),

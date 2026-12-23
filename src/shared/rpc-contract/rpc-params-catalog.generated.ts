@@ -848,6 +848,7 @@ import {
   PersistantWorkCreateParams,
   PersistantWorkGetParams,
   PersistantWorkListParams,
+  PersistantWorkResolveDecisionParams,
   PersistantWorkUpdateParams
 } from './orchestration/orchestration-persistant-work-params'
 import { RequestShowParams } from './orchestration/orchestration-runs-mutation-request-show-params'
@@ -2328,6 +2329,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'orchestration.persistant.workCreate': PersistantWorkCreateParams,
   'orchestration.persistant.workGet': PersistantWorkGetParams,
   'orchestration.persistant.workList': PersistantWorkListParams,
+  'orchestration.persistant.workResolveDecision': PersistantWorkResolveDecisionParams,
   'orchestration.persistant.workUpdate': PersistantWorkUpdateParams,
   'orchestration.reply': ReplyParams,
   'orchestration.requestShow': RequestShowParams,

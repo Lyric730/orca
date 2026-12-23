@@ -27,6 +27,10 @@ export const HOST_STACK_SCREENS = [
     title: (t: Translate) => t('navigation.hostStackScreens.automations', 'Automations')
   },
   {
+    name: '[hostId]/persistant',
+    title: (t: Translate) => t('navigation.hostStackScreens.persistant', 'Persistent Work')
+  },
+  {
     name: '[hostId]/session/[worktreeId]',
     title: (t: Translate) => t('navigation.hostStackScreens.terminal', 'Terminal')
   },

@@ -51,7 +51,7 @@ export function DecisionCard({
             disabled={busy !== null}
             onClick={async () => {
               setBusy(option)
-              const ok = await props.onResolveDecision(decision.id, option)
+              const ok = await props.onResolveDecision(decision.id, decision.runId, option)
               if (!ok) {
                 setBusy(null)
               }

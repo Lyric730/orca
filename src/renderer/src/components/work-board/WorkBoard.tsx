@@ -34,7 +34,7 @@ export type WorkBoardProps = {
   canOpen: (item: PersistantWorkBoardItem) => boolean
   onOpenWork: (item: PersistantWorkBoardItem) => void
   onOpenQuestion: (question: WorkBoardQuestion) => void
-  onResolveDecision: (decisionId: string, option: string) => Promise<boolean>
+  onResolveDecision: (decisionId: string, runId: string, option: string) => Promise<boolean>
   onArchive: (item: PersistantWorkBoardItem) => void
   onCreate: (input: {
     title: string

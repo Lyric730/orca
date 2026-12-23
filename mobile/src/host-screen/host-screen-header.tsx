@@ -3,6 +3,7 @@ import { Pressable, Text, type HostInstance } from 'react-native'
 import {
   CalendarClock,
   ChevronLeft,
+  ClipboardList,
   Link,
   List,
   MoreHorizontal,
@@ -171,6 +172,14 @@ export function HostScreenHeader({ controller }: { controller: HostScreenControl
       disabled: disconnected,
       closeBeforePress: true,
       onPress: () => actions.navigateFromHostList(`${hostPath}/automations`)
+    },
+    {
+      id: 'persistant-work',
+      label: t('hostScreen.hostScreenHeader.persistantWork', 'Persistent Work'),
+      icon: ClipboardList,
+      disabled: disconnected,
+      closeBeforePress: true,
+      onPress: () => actions.navigateFromHostList(`${hostPath}/persistant`)
     },
     {
       id: 'accounts',

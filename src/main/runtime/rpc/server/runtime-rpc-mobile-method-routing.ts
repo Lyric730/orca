@@ -6,6 +6,7 @@ import { MOBILE_MCP_SERVER_RPC_METHODS } from './runtime-rpc-mobile-mcp-server-m
 import { MOBILE_ORCA_ACCOUNT_RPC_METHODS } from './runtime-rpc-mobile-orca-account-methods'
 import { MOBILE_PROJECT_RPC_METHODS } from './runtime-rpc-mobile-project-methods'
 import { DEFAULT_SCOPE_HOST_METHODS } from './runtime-rpc-mobile-tracker-methods'
+import { MOBILE_PERSISTANT_METHODS } from './runtime-rpc-mobile-persistant-methods'
 
 // Execution-host routes follow the configured target; paired-desktop routes stay with the relaying Mac;
 // default-scope-host routes follow the target, else the Mac's default host. This table also defines mobile allowlisting.
@@ -241,6 +242,8 @@ export const EXECUTION_HOST_METHODS = [
   // Sender cards resolve on the host that owns the orchestration records.
   'orchestration.partyLocation',
   'orchestration.partyOpen',
+  // Persistent management is safe on the execution host. Bot-share callers remain separately denied.
+  ...MOBILE_PERSISTANT_METHODS,
   // A coordinator chat's worker prompts wait on the host that runs its workers.
   'orchestration.workerApprovalsSubscribe',
   'orchestration.workerApprovalsUnsubscribe',

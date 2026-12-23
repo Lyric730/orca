@@ -5,7 +5,7 @@ import { WORKER_DISPATCH_WORKTREE_INDEX_SQL } from '../worker-dispatch/worker-cr
 import { UNRELEASED_MINTED_WORKER_TERMINAL_SQL } from '../worker-terminal/worker-terminal-still-owned-listing'
 import { RETIRE_ALLOW_REASON_MAIL_TRIGGER_SQL } from '../messages/approval-reason-mail'
 
-/** Ensures late-added text columns exist on tables whose migrations ran earlier. */
+/** Ensures late-added columns exist on tables whose migrations ran earlier. */
 export function ensurePostMigrationColumns(db: Database.Database): void {
   for (const [table, columns] of [
     // reply_to: the message a reply answers, when its sender named one.
@@ -27,6 +27,10 @@ export function ensurePostMigrationColumns(db: Database.Database): void {
     )
     for (const column of columns) {
       if (!existing.has(column)) {
+        const definition =
+          table === 'coordinator_runs' && column === 'scheduler_epoch'
+            ? 'INTEGER NOT NULL DEFAULT 0'
+            : 'TEXT'
         db.exec(
           table === 'messages' && column === 'whole_offer_operation_id'
             ? `BEGIN IMMEDIATE;
@@ -38,7 +42,7 @@ export function ensurePostMigrationColumns(db: Database.Database): void {
                    LIMIT 1)
                WHERE id IN (SELECT message_id FROM structured_mail_sends);
                COMMIT;`
-            : `ALTER TABLE ${table} ADD COLUMN ${column} TEXT`
+            : `ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`
         )
       }
     }

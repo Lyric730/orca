@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { OrchestrationDb } from './orchestration-db'
+import { assertPersistantWorkCanComplete } from './persistant-work-completion-gate'
 
 const base = {
   project: 'Atlas',
@@ -75,7 +76,12 @@ describe('Persistant work store', () => {
     ;[item] = db.getPersistantWorkBoard()
     expect(item!.group).toBe('needs-you')
     expect(item!.decisions).toEqual([
-      { id: 'gate-1', question: 'Keep the team plan?', options: ['Keep', 'Drop'] }
+      {
+        id: 'gate-1',
+        runId: 'run_legacy_local',
+        question: 'Keep the team plan?',
+        options: ['Keep', 'Drop']
+      }
     ])
 
     db.db.prepare("UPDATE decision_gates SET status = 'resolved'").run()
@@ -172,6 +178,23 @@ describe('Persistant work store', () => {
     expect(
       db.updatePersistantWork(reviewed.id, reviewed.revision, { state: 'completed' }).state
     ).toBe('completed')
+    db.close()
+  })
+
+  it('completion gate includes creator and follow-up descendants of a linked dispatch', () => {
+    const db = new OrchestrationDb(':memory:')
+    const work = db.createPersistantWork(base)
+    addDispatch(db, 'lead', 'completed')
+    addDispatch(db, 'helper', 'dispatched', { creator: 'lead' })
+    addDispatch(db, 'follow-up', 'failed')
+    db.db
+      .prepare('UPDATE dispatch_contexts SET follow_up_of_dispatch_id=? WHERE id=?')
+      .run('helper', 'follow-up')
+    db.linkPersistantWorkDispatch(work.id, 'lead')
+
+    expect(() => assertPersistantWorkCanComplete(db, work)).toThrow(/still running/)
+    db.db.prepare("UPDATE dispatch_contexts SET status='completed' WHERE id='helper'").run()
+    expect(() => assertPersistantWorkCanComplete(db, work)).toThrow(/worker has failed/)
     db.close()
   })
 

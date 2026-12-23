@@ -196,12 +196,17 @@ export function attachPersistantWorkBoard(ctor: { prototype: object }): void {
           running: dispatches.filter((d) => RUNNING.has(d.status)).length,
           failed: dispatches.filter((d) => FAILED.has(d.status)).length
         }
-        const decisions = decisionsFor<{ id: string; question: string; options: string }>(
-          this,
-          'id, question, options',
-          taskIdsOf(dispatches),
-          true
-        ).map((r) => ({ id: r.id, question: r.question, options: parseOptions(r.options) }))
+        const decisions = decisionsFor<{
+          id: string
+          run_id: string
+          question: string
+          options: string
+        }>(this, 'id, run_id, question, options', taskIdsOf(dispatches), true).map((r) => ({
+          id: r.id,
+          runId: r.run_id,
+          question: r.question,
+          options: parseOptions(r.options)
+        }))
         const progress = latestProgress(dispatches)
         return {
           work,

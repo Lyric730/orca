@@ -4,9 +4,30 @@ import type { PersistantWork } from '../../../../shared/orchestration/persistant
 
 /** Enforce evidence, worker settlement, review, and decision requirements before completion. */
 export function assertPersistantWorkCanComplete(db: OrchestrationDb, work: PersistantWork): void {
-  const dispatches = persistantRows<{ status: string }>(
+  // A Work link normally points at the lead dispatch. Helpers and follow-ups
+  // are separate dispatch rows, so walk both lineage edges before evaluating
+  // settlement and review evidence. UNION (rather than UNION ALL) also makes
+  // this safe if a malformed graph contains a cycle.
+  const dispatches = persistantRows<{
+    id: string
+    status: string
+    start_options: string
+    task_id: string | null
+  }>(
     db,
-    'SELECT d.status FROM dispatch_contexts d JOIN persistant_work_dispatches p ON p.dispatch_id=d.id WHERE p.work_id=?',
+    `WITH RECURSIVE work_dispatches(id) AS (
+       SELECT p.dispatch_id FROM persistant_work_dispatches p WHERE p.work_id=?
+       UNION
+       SELECT child.id
+       FROM dispatch_contexts child
+       JOIN work_dispatches parent
+         ON child.creator_dispatch_id=parent.id
+         OR child.follow_up_of_dispatch_id=parent.id
+     )
+     SELECT d.id, d.status, COALESCE(w.start_options, '{}') AS start_options, d.task_id
+     FROM dispatch_contexts d
+     LEFT JOIN worker_dispatches w ON w.dispatch_id=d.id
+     JOIN work_dispatches p ON p.id=d.id`,
     work.id
   )
   if (dispatches.length === 0) {
@@ -26,14 +47,7 @@ export function assertPersistantWorkCanComplete(db: OrchestrationDb, work: Persi
     )
   if (
     asksForReview &&
-    !persistantRows<{ start_options: string }>(
-      db,
-      `SELECT COALESCE(w.start_options, '{}') AS start_options FROM dispatch_contexts d
-       LEFT JOIN worker_dispatches w ON w.dispatch_id=d.id
-       JOIN persistant_work_dispatches p ON p.dispatch_id=d.id
-       WHERE p.work_id=?`,
-      work.id
-    ).some((dispatch) => {
+    !dispatches.some((dispatch) => {
       try {
         return JSON.parse(dispatch.start_options).reviewBeforeDone === true
       } catch {
@@ -45,10 +59,21 @@ export function assertPersistantWorkCanComplete(db: OrchestrationDb, work: Persi
   }
   const pendingDecision = persistantRow<{ id: string }>(
     db,
-    `SELECT g.id FROM decision_gates g
-     JOIN dispatch_contexts d ON d.task_id=g.task_id
-     JOIN persistant_work_dispatches p ON p.dispatch_id=d.id
-     WHERE p.work_id=? AND g.status='pending' LIMIT 1`,
+    `
+    WITH RECURSIVE work_dispatches(id) AS (
+      SELECT p.dispatch_id FROM persistant_work_dispatches p WHERE p.work_id=?
+      UNION
+      SELECT child.id
+      FROM dispatch_contexts child
+      JOIN work_dispatches parent
+        ON child.creator_dispatch_id=parent.id
+        OR child.follow_up_of_dispatch_id=parent.id
+    )
+    SELECT g.id
+    FROM decision_gates g
+    JOIN dispatch_contexts d ON d.task_id=g.task_id
+    JOIN work_dispatches p ON p.id=d.id
+    WHERE g.status='pending' LIMIT 1`,
     work.id
   )
   if (pendingDecision) {

@@ -78,6 +78,7 @@ function props(zh: boolean): WorkBoardProps {
         decisions: [
           {
             id: 'g1',
+            runId: 'run-fixture',
             question: text(
               'Keep the legacy Team plan on the new cards?',
               '旧的「团队版」套餐要不要保留在新卡片里？'

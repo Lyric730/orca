@@ -5,6 +5,7 @@ import {
   PersistantWorkCreateParams,
   PersistantWorkGetParams,
   PersistantWorkListParams,
+  PersistantWorkResolveDecisionParams,
   PersistantWorkUpdateParams
 } from '../../../../../shared/rpc-contract/orchestration/orchestration-persistant-work-params'
 import {
@@ -118,6 +119,25 @@ export const ORCHESTRATION_PERSISTANT_WORK_METHODS = [
       items: runtime.getOrchestrationDb().getPersistantWorkBoard(),
       summary: runtime.getOrchestrationDb().getPersistantManagementSummary()
     })
+  }),
+  defineOrchestrationMethod({
+    name: 'orchestration.persistant.workResolveDecision',
+    access: { kind: 'writes', targets: {} },
+    permission: 'workspace',
+    share: 'not-shared',
+    params: PersistantWorkResolveDecisionParams,
+    handler: (params, { runtime }) => {
+      const db = runtime.getOrchestrationDb()
+      const gate = db.getGate(params.id)
+      if (!gate || gate.run_id !== params.run) {
+        throw new Error(`Decision not found in run: ${params.id}`)
+      }
+      const resolved = db.resolveGate(params.id, params.resolution)
+      if (!resolved) {
+        throw new Error(`Decision not found: ${params.id}`)
+      }
+      return { gate: resolved }
+    }
   }),
   defineOrchestrationMethod({
     name: 'orchestration.persistant.workBindSession',
