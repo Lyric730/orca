@@ -34,13 +34,19 @@ export const ORCHESTRATION_PERSISTANT_WORK_HANDLERS: Record<string, CommandHandl
     printResult(result, json, (value) => workText(value.work))
   },
   'orchestration work-get': async ({ flags, client, json }) => {
-    const result = await client.call<{ work: Work | null }>('orchestration.persistant.workGet', {
-      workId: getPresentStringFlag(flags, 'work-id'),
-      // An agent registers the chat it runs in unless told otherwise.
-      sessionId:
-        getPresentStringFlag(flags, 'session-id') ??
-        (process.env.ORCA_AGENT_SESSION_ID || undefined)
-    })
+    const workId = getPresentStringFlag(flags, 'work-id')
+    const params = workId
+      ? { workId }
+      : {
+          // An agent registers the chat it runs in unless told otherwise.
+          sessionId:
+            getPresentStringFlag(flags, 'session-id') ??
+            (process.env.ORCA_AGENT_SESSION_ID || undefined)
+        }
+    const result = await client.call<{ work: Work | null }>(
+      'orchestration.persistant.workGet',
+      params
+    )
     printResult(result, json, (value) => (value.work ? workText(value.work) : 'Work not found.'))
   },
   'orchestration work-list': async ({ flags, client, json }) => {
