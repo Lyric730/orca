@@ -152,7 +152,7 @@ orca ade account add --agent codex
 - ADE runtime 的构建版本来自当前源码包，可能和官方 Orca 发布版本不同。协议配对和状态调用已验证，Windows 真机兼容性仍需单独验收
 - 资源限制是保护官方 Orca 的第一层边界，仍需结合服务器总内存和同事工作负载调整
 
-Persistent 管理看板已经接入桌面和移动 RPC。它会递归汇总 Work 关联的 helper、follow-up、进度、失败和待决策项。存在失败 worker 时，Work 会优先进入“需要你处理”，即使同一 Work 还有其他 worker 正在运行。达到两个待决策门后，系统会暂停该 Work 的新派发，等待人处理积压的决定。
+Persistent 管理看板已经接入桌面和移动 RPC。它会递归汇总 Work 关联的 helper、follow-up、进度、失败和待决策项。存在未被重试取代的失败 worker 时，Work 会优先进入“需要你处理”，即使同一 Work 还有其他 worker 正在运行。同一任务重新派发后，旧失败只保留在证据里，不再占用你的注意力，也不再阻止 Work 完成；重试仍失败时会重新出现。达到两个待决策门后，系统会暂停该 Work 的新派发，等待人处理积压的决定。
 
 ## 验收顺序
 

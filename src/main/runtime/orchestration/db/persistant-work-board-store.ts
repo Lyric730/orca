@@ -1,5 +1,10 @@
 import type { OrchestrationDb } from './orchestration-db'
 import { persistantRows } from './persistant-sql-rows'
+import {
+  isFailedDispatch,
+  PERSISTANT_WORK_LINEAGE_CTE,
+  withoutRetriedFailures
+} from './persistant-work-lineage'
 import { rowToWork, type PersistantWorkEvidence, type WorkRow } from './persistant-work-store'
 import type {
   PersistantWorkBoardGroup,
@@ -13,6 +18,7 @@ type DispatchRow = {
   status: string
   worker_state: string | null
   task_id: string | null
+  retry_of_dispatch_id: string | null
   assignee_handle: string | null
   assignee_orca_session_id: string | null
   progress_note: string | null
@@ -46,28 +52,17 @@ function parseOptions(raw: string): string[] {
   }
 }
 
-// The linked dispatches, every worker they started, and every follow-up sent to them.
-const WORK_DISPATCHES_SQL = `
-  WITH RECURSIVE linked(id) AS (
-    SELECT dispatch_id FROM persistant_work_dispatches WHERE work_id = ?
-    UNION
-    SELECT child.id
-    FROM dispatch_contexts child
-    JOIN linked parent
-      ON child.creator_dispatch_id = parent.id
-      OR child.follow_up_of_dispatch_id = parent.id
-  )
-  SELECT d.id, d.status, d.task_id, d.assignee_handle, d.assignee_orca_session_id,
+const WORK_DISPATCHES_SQL = `${PERSISTANT_WORK_LINEAGE_CTE}
+  SELECT d.id, d.status, d.task_id, d.retry_of_dispatch_id, d.assignee_handle, d.assignee_orca_session_id,
          d.progress_note, d.progress_updated_at, d.completed_at, d.created_at,
          t.task_title, t.result AS task_result, wd.state AS worker_state
   FROM dispatch_contexts d
   LEFT JOIN tasks t ON t.id = d.task_id
   LEFT JOIN worker_dispatches wd ON wd.dispatch_id = d.id
-  WHERE d.id IN (SELECT id FROM linked)
-  ORDER BY d.created_at`
+  WHERE d.id IN (SELECT id FROM work_dispatches)
+  ORDER BY d.created_at, d.rowid`
 
 const RUNNING = new Set(['pending', 'dispatched', 'starting'])
-const FAILED = new Set(['failed', 'circuit_broken'])
 
 function workDispatches(db: OrchestrationDb, workId: string): DispatchRow[] {
   return persistantRows<DispatchRow>(db, WORK_DISPATCHES_SQL, workId)
@@ -142,7 +137,8 @@ export function attachPersistantWorkBoard(ctor: { prototype: object }): void {
       const dispatches = workDispatches(this, workId)
       const tasks = new Map<string, PersistantWorkEvidence['tasks'][number]>()
       for (const d of dispatches) {
-        if (d.task_id && !tasks.has(d.task_id)) {
+        // Oldest first, so a retried task ends on its latest attempt's status.
+        if (d.task_id) {
           tasks.set(d.task_id, {
             id: d.task_id,
             status: d.status,
@@ -199,11 +195,12 @@ export function attachPersistantWorkBoard(ctor: { prototype: object }): void {
       }
       return works.map((work) => {
         const dispatches = workDispatches(this, work.id)
+        const attempts = withoutRetriedFailures(dispatches)
         const workers = {
-          total: dispatches.length,
-          running: dispatches.filter((d) => RUNNING.has(d.status) || d.worker_state === 'starting')
+          total: attempts.length,
+          running: attempts.filter((d) => RUNNING.has(d.status) || d.worker_state === 'starting')
             .length,
-          failed: dispatches.filter((d) => FAILED.has(d.status)).length
+          failed: attempts.filter(isFailedDispatch).length
         }
         const decisions = decisionsFor<{
           id: string

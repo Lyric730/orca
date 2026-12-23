@@ -220,6 +220,65 @@ describe('Persistant work store', () => {
     db.close()
   })
 
+  it('lets a work finish once a retry replaces the failed worker', () => {
+    const db = new OrchestrationDb(':memory:')
+    const work = db.createPersistantWork(base)
+    addDispatch(db, 'first', 'failed')
+    db.linkPersistantWorkDispatch(work.id, 'first')
+    expect(db.getPersistantWorkBoard()[0]).toMatchObject({
+      group: 'needs-you',
+      workers: { total: 1, running: 0, failed: 1 }
+    })
+
+    // Started outside the work's chat, so only the retry link ties it to the work.
+    addDispatch(db, 'second', 'dispatched')
+    db.db
+      .prepare(
+        "UPDATE dispatch_contexts SET retry_of_dispatch_id='first', task_id='task-first' WHERE id='second'"
+      )
+      .run()
+    expect(db.getPersistantWorkBoard()[0]).toMatchObject({
+      group: 'running',
+      workers: { total: 1, running: 1, failed: 0 }
+    })
+    expect(() => assertPersistantWorkCanComplete(db, work)).toThrow(/still running/)
+
+    db.db.prepare("UPDATE dispatch_contexts SET status='completed' WHERE id='second'").run()
+    const [item] = db.getPersistantWorkBoard()
+    expect(item).toMatchObject({ group: 'done', workers: { total: 1, running: 0, failed: 0 } })
+    expect(item!.evidence.tasks).toMatchObject([{ id: 'task-first', status: 'completed' }])
+    // The failed attempt stays in the record.
+    expect(item!.evidence.dispatches.map((dispatch) => dispatch.status)).toEqual([
+      'failed',
+      'completed'
+    ])
+    expect(db.getPersistantManagementSummary()).toMatchObject({ failed: 0, needsYou: 0 })
+    const settled = db.getPersistantWork(work.id)!
+    expect(
+      db.updatePersistantWork(settled.id, settled.revision, { state: 'completed' }).state
+    ).toBe('completed')
+    db.close()
+  })
+
+  it('treats a fresh start of the same task as its retry, but keeps a failed latest attempt', () => {
+    const db = new OrchestrationDb(':memory:')
+    const work = db.createPersistantWork(base)
+    addDispatch(db, 'first', 'failed')
+    addDispatch(db, 'second', 'failed')
+    db.db.prepare("UPDATE dispatch_contexts SET task_id='task-first' WHERE id='second'").run()
+    db.linkPersistantWorkDispatch(work.id, 'first')
+    db.linkPersistantWorkDispatch(work.id, 'second')
+    expect(db.getPersistantWorkBoard()[0]).toMatchObject({
+      group: 'needs-you',
+      workers: { total: 1, running: 0, failed: 1 }
+    })
+    expect(() => assertPersistantWorkCanComplete(db, work)).toThrow(/worker has failed/)
+
+    db.db.prepare("UPDATE dispatch_contexts SET status='completed' WHERE id='second'").run()
+    expect(() => assertPersistantWorkCanComplete(db, work)).not.toThrow()
+    db.close()
+  })
+
   it('persists authority refusal evidence with the work', () => {
     const db = new OrchestrationDb(':memory:')
     const work = db.createPersistantWork(base)
