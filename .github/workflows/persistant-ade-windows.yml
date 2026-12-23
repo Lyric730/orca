@@ -20,7 +20,7 @@ jobs:
       ORCA_BACKGROUND_LAUNCH: '1'
       JOBS: max
       NODE_OPTIONS: --max-old-space-size=4096
-      ORCA_LOCAL_BUILD_VERSION: 1.4.315-persistant.1
+      ORCA_LOCAL_BUILD_VERSION: 1.4.315-persistant.2
       ORCA_BUILD_COMMIT: ${{ inputs.ref }}
     steps:
       - name: Checkout Persistant source

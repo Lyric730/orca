@@ -1,4 +1,5 @@
 // Target claims preserve environment identity so interrupted deploys resume the same registration.
+import { isPersistantBuild } from '../../../shared/persistant/persistant-build'
 import { orcadRecoveryRefusalError } from '../activation/orcad-launch-blocked'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { randomUUID } from 'node:crypto'
@@ -59,6 +60,10 @@ export async function createManagedOrcadEnvironment(
     migration?: boolean
   }
 ): Promise<OrcadManagedDeployResult> {
+  if (isPersistantBuild(getAppEnvironment().getVersion())) {
+    // Its server would replace the official one: both live in ~/.orca-remote on port 6800.
+    throw new Error('Persistant connects to an installed ADE and never installs an Orca server.')
+  }
   return runTargetLifecycle(args.sshTargetId, async () => {
     const { connectionManager, targetStore, claims } = requireManagedOrcadInfrastructure()
     const environmentId =

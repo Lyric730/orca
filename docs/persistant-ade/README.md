@@ -86,6 +86,14 @@ orca ade doctor --json
 ss -ltnp | grep ':6810'
 ```
 
+### 桌面客户端连接（推荐）
+
+在 Persistant 客户端里添加 SSH 主机并点连接即可。客户端会通过这条 SSH 连接取得 ADE 的配对信息，自己建立并维持到 6810 的通道，断线和重开后自动恢复，不需要手工开隧道或复制链接。它不会安装、更新或连接 6800 上的官方 Orca。
+
+服务器上需要有 `~/.persistant-ade/bin/persistant-ade`，它以 ADE 的环境运行 orca CLI。客户端的配置在 `%APPDATA%\Persistant ADE`，与官方 Orca 和早期 Persistant 版本分开。
+
+### 手工配对
+
 生成 ADE 自己的桌面或手机配对链接。它会读取 ADE 的运行时元数据，不会读取官方 Orca 的配对密钥。
 
 ```bash

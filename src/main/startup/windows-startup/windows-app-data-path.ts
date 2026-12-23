@@ -1,10 +1,15 @@
 import { mkdirSync } from 'node:fs'
 import { win32 } from 'node:path'
+import {
+  isPersistantBuild,
+  PERSISTANT_PROFILE_NAME
+} from '../../../shared/persistant/persistant-build'
 
 export type WindowsAppDataPathHost = {
   getPath(name: 'appData'): string
   setPath(name: 'appData' | 'userData', value: string): void
   getName(): string
+  getVersion(): string
   commandLine: { hasSwitch(name: string): boolean }
 }
 
@@ -50,5 +55,8 @@ export function ensureWindowsAppDataPath(
     return
   }
   // Use Electron's own value while bypassing its unsafe provider.
-  host.setPath('userData', win32.join(appData, host.getName()))
+  const profileName = isPersistantBuild(host.getVersion())
+    ? PERSISTANT_PROFILE_NAME
+    : host.getName()
+  host.setPath('userData', win32.join(appData, profileName))
 }

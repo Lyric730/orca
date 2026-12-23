@@ -18,6 +18,7 @@ import {
   isSshHostKeptForBridgedTerminals,
   setSshHostServerStatus
 } from '../../ssh/host-server/ssh-host-server-status'
+import { isPersistantBuild } from '../../../shared/persistant/persistant-build'
 import { connectionManager } from './ssh-ipc-context'
 import { broadcastSshState, getPublicSshState } from './ssh-renderer-broadcast'
 import { isAuthError } from '../../ssh/connection/reconnect/ssh-reconnect-error-classification'
@@ -25,6 +26,17 @@ import { isSshSessionStartFailure } from '../../ssh/connection/ssh-session-start
 import { describeSshConnectFailure } from '../../ssh/connection/ssh-connect-failure-next-step'
 
 export async function decideHostServer(target: SshTarget): Promise<HostServerOnConnectResult> {
+  if (isPersistantBuild(getAppEnvironment().getVersion())) {
+    // This client serves the ADE only; the official server on the same host is not its to manage.
+    const [{ connectPersistantAde }, { persistantAdeConnectDeps }] = await Promise.all([
+      import('../../ssh/host-server/persistant-ade-connect'),
+      import('./persistant-ade-connect-wiring')
+    ])
+    return await connectPersistantAde(
+      target,
+      persistantAdeConnectDeps(getAppEnvironment().getPath('userData'))
+    )
+  }
   // Load managed-server deploy/migration/tunnel dependencies only when connecting.
   const [{ resolveHostServerOnConnect }, { hostServerOnConnectDeps }] = await Promise.all([
     import('../../ssh/host-server/ssh-host-server-on-connect'),
