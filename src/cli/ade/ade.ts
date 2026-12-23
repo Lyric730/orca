@@ -2,6 +2,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { RuntimeClientError } from '../runtime/connection/types'
+import { syncAdeAccounts } from './ade-account-sync'
 import {
   checkAdePort,
   installAdeService,
@@ -123,6 +124,16 @@ export const ADE_HANDLERS: Record<string, CommandHandler> = {
   'ade account list': (ctx) => delegateAccount('account list', ctx),
   'ade account select': (ctx) => delegateAccount('account select', ctx),
   'ade account rm': (ctx) => delegateAccount('account rm', ctx),
+  'ade account sync': async ({ flags, json }) => {
+    const accounts = await syncAdeAccounts(profileFromFlags(flags))
+    if (json) {
+      emit({ accounts }, true)
+      return
+    }
+    for (const { agent, status, expiresAt } of accounts) {
+      console.log(`${agent}: ${status}${expiresAt ? ` (expires ${expiresAt})` : ''}`)
+    }
+  },
   'ade env': async ({ flags, json }) => {
     const shell = flags.get('shell')
     if (json && shell !== undefined) {

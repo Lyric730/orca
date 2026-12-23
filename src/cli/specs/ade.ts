@@ -49,6 +49,16 @@ export const ADE_COMMAND_SPECS: CommandSpec[] = [
     allowedFlags: ADE_FLAGS
   },
   {
+    path: ['ade', 'account', 'sync'],
+    summary: "Lend this machine's Claude and Codex logins to Persistant ADE",
+    usage: 'orca ade account sync [--json]',
+    allowedFlags: ADE_FLAGS,
+    notes: [
+      'Copies access tokens only, never refresh tokens, so ADE cannot sign the official Orca out. Run it again after a token expires.',
+      'A login made with `orca ade account add` is never replaced.'
+    ]
+  },
+  {
     path: ['ade', 'account', 'select'],
     summary: 'Select the default AI provider account inside Persistant ADE',
     usage:

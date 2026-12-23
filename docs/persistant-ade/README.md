@@ -112,6 +112,16 @@ orca ade service uninstall
 
 ADE 不共享完整的 `~/.claude` 或 `~/.codex`。这些目录包含会话记录、SQLite、锁文件和运行状态。后续接入真实 AI 账号时，应把凭据复制到 `provider-home/.claude` 和 `provider-home/.codex`，或者在 ADE 的独立环境中重新登录。复制前需要先确认各工具的凭据文件格式和刷新策略。
 
+### 共用服务器上已登录的账号
+
+```bash
+orca ade account sync
+```
+
+这条命令把官方 `~/.claude`、`~/.codex` 里的访问令牌借给 ADE，不复制刷新令牌和 MCP 令牌，所以 ADE 不会让官方 Orca 掉线。令牌到期后需要再执行一次。ADE 自己登录过的账号不会被覆盖。
+
+它还会跳过 Claude 的首次引导。跳过权限确认的警告只有在官方配置里已经接受过时才会沿用。项目上级目录有 `.mcp.json` 时，Claude 仍会询问是否启用其中的 MCP 服务，需要人工选择一次。
+
 ### 在 ADE 中登录和管理 AI 账号
 
 不要在未切换环境的服务器 shell 中执行 `orca account add`。先加载 ADE 自己的环境。
